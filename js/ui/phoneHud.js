@@ -1,5 +1,7 @@
 // Phiên 236: GIAO DIỆN ĐIỆN THOẠI — nút phụ thu vào một nút "⋯" để màn hình chơi thoáng. CSS: css/phone.css.
 // Điện thoại = màn cảm ứng có cạnh ngắn ≤ 600 px (máy tính bảng và máy tính giữ nguyên giao diện cũ).
+import './phoneExtra.js';   // Phiên 238
+
 export const isPhoneScreen = (win = window) => {
   try { return win.matchMedia('(pointer: coarse)').matches && Math.min(win.screen.width, win.screen.height, win.innerWidth, win.innerHeight) <= 600; } catch (_) { return false; }
 };
