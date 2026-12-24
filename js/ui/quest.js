@@ -81,7 +81,7 @@ export function initQuest(hud, { toast = () => {}, addMerit = () => {}, pillHost
   // ---- nhận sự kiện từ khắp nơi
   const visited = new Set();
   function act(type, x) {
-    const ev = (type === 'npc' || type === 'visit') ? { type, arg: x } : { type, n: x };
+    const ev = (type === 'npc' || type === 'visit' || type === 'phoban') ? { type, arg: x } : { type, n: x };
     const r = record(prog, ev); if (r.prog === prog) return;
     const before = questStatus(prog); prog = r.prog; save();
     const lvInfo = r.levelUp ? { to: r.levelUp.to, ten: levelOf(prog.xp).ten, sen: r.levelUp.sen } : null;

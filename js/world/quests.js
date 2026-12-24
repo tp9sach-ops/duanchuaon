@@ -4,8 +4,8 @@
 // Giao diện: js/ui/quest.js. Các nơi phát sự kiện gọi window.LGT.act(type, arg|n) (xem js/ui/quest.js).
 import { xpForLevel, levelAtXp } from './levelCurve.js';   // Phiên 138: cấp KHÔNG giới hạn
 
-/** Các loại sự kiện hợp lệ. 'npc' và 'visit' có `arg` (id NPC / id điểm đến); 'nhang' có n = số nén; 'doila' (đổi lá), 'muadat', 'nangnha' phát từ js/ui/merit.js và js/ui/land.js (Phiên 39); 'cau' (câu được một con cá) và 'phongsinh' (thả một con về nước) phát từ js/ui/fishing.js (Phiên 47). */
-export const EVENT_TYPES = ['nhang', 'bow', 'thien', 'kinh', 'niem', 'den', 'loc', 'npc', 'visit', 'chat', 'doila', 'muadat', 'nangnha', 'cau', 'phongsinh', 'noithat', 'khinhthan', 'khaingo', 'dungchieu'];
+/** Các loại sự kiện hợp lệ. Phiên 237: 'phoban' (chinh phục một phó bản, arg = id) và 'pbquai' (thu phục một quái trong phó bản) phát từ js/ui/dungeonRun.js. 'npc' và 'visit' có `arg` (id NPC / id điểm đến); 'nhang' có n = số nén; 'doila' (đổi lá), 'muadat', 'nangnha' phát từ js/ui/merit.js và js/ui/land.js (Phiên 39); 'cau' (câu được một con cá) và 'phongsinh' (thả một con về nước) phát từ js/ui/fishing.js (Phiên 47). */
+export const EVENT_TYPES = ['nhang', 'bow', 'thien', 'kinh', 'niem', 'den', 'loc', 'npc', 'visit', 'chat', 'doila', 'muadat', 'nangnha', 'cau', 'phongsinh', 'noithat', 'khinhthan', 'khaingo', 'dungchieu', 'phoban', 'pbquai'];
 
 /** Cấp độ: ngưỡng điểm tối thiểu để đạt cấp i+1 và danh hiệu. Đây là 10 cấp ĐẦU; Phiên 138: từ cấp 11 trở đi KHÔNG giới hạn (js/world/levelCurve.js), danh hiệu giữ như cấp 10. */
 export const LEVELS = [
@@ -63,6 +63,10 @@ export const QUESTS = [
   // Phiên 141: Tu Vi 10 → gia nhập phái (Lễ Khai Ngộ ở bồ đoàn Ngũ Hành trong chánh điện) rồi học chiêu đầu. Hai nhiệm vụ này chỉ hiện làm việc kế tiếp khi Tu Vi ≥ 10 (js/world/nextGoal.js).
   { id: 'm-khaingo', loai: 'mot', ten: 'Gia nhập phái — Lễ Khai Ngộ', mo: 'Đủ Tu Vi 10: vào chánh điện, ngồi vào một trong năm bồ đoàn Ngũ Hành (Kim, Mộc, Thủy, Hỏa, Thổ), dùng thử chiêu 60 giây rồi bấm “Chọn Hệ này” để gia nhập phái.', dk: { key: 'khaingo', n: 1 }, xp: 150, sen: 10 },
   { id: 'm-chieu1', loai: 'mot', ten: 'Học chiêu đầu của phái', mo: 'Ra bãi rừng, bấm nút chiêu của phái (cạnh cụm nút góc phải-dưới) đánh trúng quái 3 lần.', dk: { key: 'dungchieu', n: 3 }, xp: 120, sen: 8 },
+  // Phiên 237: nhiệm vụ phó bản (xp/sen TẠM, chờ ptg duyệt)
+  { id: 'm-phoban1', loai: 'mot', ten: 'Chinh phục phó bản đầu tiên', mo: 'Gặp Lão tiều phu ở cửa rừng phía Bắc làng, vào phó bản Rừng Cổ Mộc, qua 9 lượt quái rồi thu phục boss.', dk: { key: 'phoban', n: 1 }, xp: 150, sen: 10 },
+  { id: 'n-phoban', loai: 'ngay', ten: 'Dẹp mười yêu quái phó bản', mo: 'Vào một phó bản và thu phục 10 con quái (không cần đánh hết các lượt).', dk: { key: 'pbquai', n: 10 }, xp: 40, sen: 3 },
+  { id: 'm-phoban4', loai: 'mot', ten: 'Đi khắp bốn phó bản', mo: 'Chinh phục đủ bốn phó bản: Rừng Cổ Mộc, Hang Sơn Cước, Động Thủy Mẫu, Mê Cung Bảo Tháp.', dk: { key: 'phoban', n: 4, distinct: true }, xp: 300, sen: 25 },
   { id: 'm-loc', loai: 'mot', ten: 'Nhận lộc hoa sen vàng', mo: 'Tìm hoa sen vàng trong chùa và nhận lộc.', dk: { key: 'loc', n: 1 }, xp: 20, sen: 2 },
 ];
 export const questById = (id) => QUESTS.find((q) => q.id === id) || null;
@@ -132,7 +136,7 @@ export function questStatus(prog, now = Date.now()) {
 export function record(prog0, ev, now = Date.now()) {
   const none = { prog: prog0, done: [], gain: { xp: 0, sen: 0 }, levelUp: null };
   if (!ev || !EVENT_TYPES.includes(ev.type)) return none;
-  const arg = ev.arg == null ? null : idStr(String(ev.arg)); if ((ev.type === 'npc' || ev.type === 'visit') && !arg) return none;
+  const arg = ev.arg == null ? null : idStr(String(ev.arg)); if ((ev.type === 'npc' || ev.type === 'visit' || ev.type === 'phoban') && !arg) return none;
   const n = ev.type === 'nhang' ? Math.max(1, Math.min(9, cnt(ev.n || 1))) : 1;
   const p = rollDay(prog0, now), keys = [ev.type]; if (arg) keys.push(ev.type + ':' + arg);
   for (const k of keys) { p.tot[k] = cnt((p.tot[k] || 0) + n); p.day.n[k] = cnt((p.day.n[k] || 0) + n); }

@@ -48,11 +48,13 @@ export function initFarm(hud, { toast = () => {} } = {}) {
   bar.appendChild(fill); sub.append(tvEl, senEl); box.append(nm, bar, sub); hud.appendChild(box);
 
   const pos = () => (LGT.world && LGT.world.pos) || null;
-  const here = () => !!LGT.world && !LGT.inHouse && mapAvailable(LGT.zones) && !(LGT.swim && LGT.swim.active);
-  const bossOn = () => !!(LGT.yq && LGT.yq.active);
+  let pbSp = null;   // Phiên 237: bộ sinh quái của PHÓ BẢN đang chạy (js/ui/dungeonRun.js đặt qua setDungeon); null = chơi bãi rừng như cũ
+  const inPb = () => !!(pbSp && LGT.dungeonZones && LGT.dungeonZones.inside);
+  const here = () => !!LGT.world && !LGT.inHouse && (inPb() || mapAvailable(LGT.zones)) && !(LGT.swim && LGT.swim.active);
+  const bossOn = () => !inPb() && !!(LGT.yq && LGT.yq.active);   // Phiên 237: yêu quái hằng tháng xuất hiện ở hub không được làm mất quái đang đánh trong phó bản
   const str = () => (LGT.strength ? LGT.strength.value : 6);
   const all = () => ZONE_IDS.filter((id) => spawners[id]).flatMap((id) => spawners[id].mons);
-  const spOf = (m) => spawners[m.zone];
+  const spOf = (m) => (m.zone === 'pb' ? pbSp : spawners[m.zone]);
   const gap = (m, p) => Math.hypot(m.x - p.x, m.z - p.z);
   let lockUid = '';   // Phiên 159: quái người chơi đã khóa bằng chuột phải 2 lần (rỗng = tự chọn quái gần nhất như cũ)
   const target = () => {
@@ -85,8 +87,9 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     const mon = r.mon, now = Date.now(), s = settleKill(farm, MONSTERS[mon.type], quaThuPhuc(), now); farm = s.farm; save();   // Phiên 221: quà sen cố định 1 hạt (không dùng r.drops ngẫu nhiên nữa); trần ngày vẫn áp dụng
     if (s.senGain > 0 && LGT.addMerit) LGT.addMerit(s.senGain);
     const xp = killXp(mon);   // Phiên 138: MỖI lần thu phục quái đều cộng kinh nghiệm cấp độ (thanh "Cấp"), kể cả khi đã hết trần Tu Vi trong ngày (trần ngày chỉ áp cho Tu Vi và hạt sen)
-    const bits = [`Thu phục ${mon.ten}!`]; if (xp > 0) bits.push(`+${xp} kinh nghiệm`); if (s.senGain > 0) bits.push(`+${s.senGain} hạt sen`); if (s.expGain > 0) bits.push(`+${s.expGain} Tu Vi`);
-    if (xp > 0 && LGT.addXp) LGT.addXp(xp);
+    const xpGot = mon.pbXp > 1 ? Math.round(xp * mon.pbXp) : xp;   // Phiên 237: quái phó bản to hơn → nhiều kinh nghiệm hơn
+    const bits = [`Thu phục ${mon.ten}!`]; if (xpGot > 0) bits.push(`+${xpGot} kinh nghiệm`); if (s.senGain > 0) bits.push(`+${s.senGain} hạt sen`); if (s.expGain > 0) bits.push(`+${s.expGain} Tu Vi`);
+    if (xpGot > 0 && LGT.addXp) LGT.addXp(xpGot);
     toast(bits.join(' '), 2600); if (LGT.sfx) LGT.sfx.play('quai-ha');
     if (s.leveledUp) setTimeout(() => toast(`Tu Vi lên cấp ${s.tuvi}! Công, Thủ và cấp chiêu thức của bạn tăng.`, 4200), 1200);   // Phiên 163: Tu Vi → cấp chiêu (heSkill.js)
     if (s.expCapped && capExp !== farm.cnt.day) { capExp = farm.cnt.day; setTimeout(() => toast('Hôm nay bạn đã nhận đủ Tu Vi từ hàng yêu. Vẫn nhận hạt sen theo trần riêng — mai quay lại nhận tiếp!', 5200), 2200); }
@@ -106,8 +109,9 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     const sp = m && spOf(m); if (!m || !sp) return;
     const r = hitMonster(sp, m.id, dmg, 'ban', rng); m.flash = 0.35; hudUntil = performance.now() + 2500;
     try { const p = pos(); LGT.hitReact && LGT.hitReact.onHit(m, { dmg, id: o.id, i: o.i, nho: o.nho, dead: !!r.dead, ax: p && p.x, az: p && p.z }); } catch (_) { /* hiệu ứng hỏng thì thôi, sát thương vẫn tính */ }
-    if (r.dead) { view.mons = view.mons.filter((x) => x.uid !== uid); reward(r); }
+    if (r.dead) { view.mons = view.mons.filter((x) => x.uid !== uid); reward(r); if (m.zone === 'pb') pbKilled(); }
   }
+  const pbKilled = () => { try { if (LGT.dungeonRun) LGT.dungeonRun.onKill(); } catch (e) { console.warn('[Diệu Giang Tự] Phó bản lỗi:', e && e.message); } };   // đếm quái của lượt
   /** Phiên 222: MÌNH đánh trúng bóng quái (quái người khác đang đánh) → hiệu ứng ngay tại máy mình + báo chủ quái trừ máu THẬT (combatLink.sendDamage). Phần thưởng chỉ khi mình là người đòn cuối (chủ quái báo 'k'). */
   function hitGhost(g, dmg, o = {}) {
     const d = Math.max(1, Math.floor(+dmg || 0)); g.flash = 0.35; hudUntil = performance.now() + 2500;
@@ -120,7 +124,7 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     const d = Math.max(1, Math.min(Math.floor(+dmg || 0), Math.ceil(m.oan)));   // chặn sát thương gian lận / quá lớn
     const type = m.type, r = hitMonster(sp, m.id, d, 'khac', rng); m.flash = 0.35;
     try { LGT.hitReact && LGT.hitReact.onHit(m, { dmg: d, dead: !!r.dead, by, ax, az }); } catch (_) { /* bỏ qua */ }
-    if (r.dead) view.mons = view.mons.filter((x) => x.uid !== uid);
+    if (r.dead) { view.mons = view.mons.filter((x) => x.uid !== uid); if (m.zone === 'pb') pbKilled(); }   // chiêu rồng / tuyết / người khác đánh đòn cuối vẫn tính cho lượt
     return { dead: !!r.dead, type };
   }
   /** Phiên 222: MÌNH là người đòn cuối trên quái của người khác → nhận thưởng như tự thu phục. */
@@ -214,8 +218,11 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     const p = pos();
     if (!p || !here() || bossOn()) { stopAuto('Tự động hàng yêu đã dừng.'); if (view.mons.length) { view.mons = []; view.stones = []; view.target = ''; } box.hidden = true; return; }
     const mons = [];
+    if (pbSp) {   // Phiên 237: trong phó bản chỉ có quái của lượt (không hồi sinh tự động, không sinh quái bãi rừng)
+      for (const m of pbSp.mons) { m.uid = `pb:${m.id}`; m.flash = Math.max(0, (m.flash || 0) - dt); mons.push(m); }
+    }
     const night = isNight(LGT.night);   // Phiên 130: ban ngày quái NGỦ trong bụi khoảng rừng; ban đêm nhiều hơn và TRÀN RA đường (spawn.js setNight)
-    for (const id of ZONE_IDS) {
+    for (const id of pbSp ? [] : ZONE_IDS) {
       if (zoneDist(id, p, night) > FARM_CFG.nearMargin) { if (spawners[id]) away[id] = (away[id] || 0) + dt; continue; }
       if (!spawners[id]) spawners[id] = createSpawner(id, rng, { player: p, night });
       const sp = spawners[id];
@@ -260,7 +267,11 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     return hitList(pickAllInDir(p, ry, allMons(), hinh, bodyOf), heSo, id);
   }
 
+  /** Phiên 237: vào / ra phó bản. sp = bộ sinh quái (js/world/dungeonRun.js) | null. */
+  function setDungeon(sp) { pbSp = sp || null; lockUid = ''; attackOn = false; view.mons = []; view.stones = []; view.target = ''; }
+
   LGT.farm = {
+    setDungeon,
     skillReady, skillHit, skillHitDir, pickAt, unlock, stopAttack, get attacking() { return attackOn; }, get locked() { return lockUid; }, get tuviInfo() { return tuViOf(farm); },
     stone, spear, toggleAuto, grantBoss, addAutoMinutes, remoteHit, claimKill,
     rushPoint, stepMulFor, chainStep: () => advanceChain(performance.now()).step,   // Phiên 205: yêu quái hằng tháng dùng chung lao tới + chuỗi 3 đòn

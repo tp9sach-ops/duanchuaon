@@ -1,4 +1,4 @@
-// Cảnh quan mở rộng của Diệu Giang Tự (Phiên 14f). DỮ LIỆU THUẦN (không three.js, có test): cảnh 3D (js/scene/landscape.js, glbprops.js)
+// Cảnh quan mở rộng của Diệu Giang Tự (Phiên 14f). DỮ LIỆU THUẦN (không three.js, có test): cảnh 3D (js/scene/landscape.js, codeTrees.js)
 // dựng từ đây, còn nhân vật va chạm qua layout.js. Import file này là tự đăng ký vật cản và hồ nước (một lần).
 // Đổi vị trí ở ĐÂY (một nơi duy nhất) rồi chạy `npm test`: tests/landscape.test.mjs kiểm đường đi không chạm vật cản và mọi điểm đến đi tới được.
 import { addCircle, addRect, addDeck, addWater, BOUNDS, GATE, blocked } from './layout.js';
@@ -67,8 +67,8 @@ export const FEATURES = [
   { id: 'thap3', ten: 'Tháp Hậu', stand: { x: 0, z: -67.5 }, r: 2.5 },
 ];
 
-// ---- Cây GLB (Phiên 14f, Bước 3): vị trí tất định rải ngoài lối đi, ngoài vật cản. model = id file trong assets/models/trees/
-// h = chiều cao cây (mét) khi s = 1; w = trọng số rải. File GLB đã chuẩn hoá cao 1 đơn vị, gốc ở đáy (xem HANDOFF Phiên 14f, Bước 3).
+// ---- Cây vườn (tên cũ "GLB", Phiên 237 vẽ bằng code ở js/scene/codeTrees.js): vị trí tất định rải ngoài lối đi, ngoài vật cản. model = kiểu cây
+// h = chiều cao cây (mét) khi s = 1; w = trọng số rải. Hình dựng cao 1 đơn vị, gốc ở đáy.
 export const TREE_MODELS = [
   { id: 'gn', w: 3, h: 9 }, { id: 'real', w: 3, h: 9 }, { id: 'oak', w: 3, h: 8 }, { id: 'maple', w: 2, h: 7 }, { id: 'lowpoly', w: 2, h: 7 }, { id: 'pine', w: 1, h: 10 },
 ];

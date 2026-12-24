@@ -122,6 +122,8 @@ export function createVitals({ tuvi = 1 } = {}) {
       const d = clamp(num(dt), 0, 0.25); grace = Math.max(0, grace - d); sinceFight += d;
       if (!down && hpf < max && sinceFight >= V.regenDelay) hpf = Math.min(max, hpf + max * V.regenPctPerSec * d);
     },
+    /** Hồi ngay `amt` Sinh Lực (bánh hồi máu); đang gục thì không. Không đụng tới thời gian bất tử. */
+    heal(amt) { if (!down && hpf < max) hpf = Math.min(max, hpf + Math.max(0, num(amt))); },
     /** Hồi sinh đầy Sinh Lực, bất tử koGrace giây. */
     revive() { hpf = max; down = false; grace = V.koGrace; sinceFight = 999; },
   };

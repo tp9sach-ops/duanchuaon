@@ -1,16 +1,16 @@
 // Vật phẩm mua bằng lá bồ đề (mục 1): Bánh sầu riêng 3 vị (id hoimau), Bánh sầu riêng pho mai than tre (id dichchuyen), Gậy như ý, Nón Jingasa, Trà sữa xoài hoàng kim (Tách Hoa).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GEMS, STAFF, BAMBOO, HAT, TRASUA, REGEN_MUL, MAX_STACK, loadItems, buyGem, buyStaff, buyBamboo, finisherMul, buyHat, buyTraSua, toggleHat, hatWorn, armorMul, afterArmor, remainSec, isActive, regenMul, canRevive, dmgMul, fmtTime } from '../js/world/items.js';
+import { GEMS, STAFF, BAMBOO, HAT, TRASUA, HEAL_PCT_PER_SEC, MAX_STACK, loadItems, buyGem, buyStaff, buyBamboo, finisherMul, buyHat, buyTraSua, toggleHat, hatWorn, armorMul, afterArmor, remainSec, isActive, healPerSec, canRevive, dmgMul, fmtTime } from '../js/world/items.js';
 import { HAT_GLB_B64 } from '../js/data/hatGlb.js';
 import { ITEM_IMG } from '../js/data/itemImages.js';
 import { addAutoBonus, autoLeft, addAutoTime, loadAuto } from '../js/world/autoHunt.js';
 
 const T = 1_000_000_000_000;
 
-test('số liệu theo menu thật (14/11): bánh 3 vị 155 lá / 10 phút, bánh than tre 150 lá / 20 phút, gậy 400 lá +1%, hồi máu ×5', () => {
-  assert.deepEqual(GEMS.map((g) => [g.id, g.gia, g.giay]), [['hoimau', 155, 600], ['dichchuyen', 150, 1200]]);
-  assert.equal(STAFF.gia, 400); assert.equal(STAFF.dmg, 1.01); assert.equal(REGEN_MUL, 5);
+test('số liệu theo menu thật (14/11): bánh 3 vị 155 lá / 10 phút, bánh than tre 150 lá / 30 phút, gậy 400 lá +1%, hồi máu 50%/giây', () => {
+  assert.deepEqual(GEMS.map((g) => [g.id, g.gia, g.giay]), [['hoimau', 155, 600], ['dichchuyen', 150, 1800]]);
+  assert.equal(STAFF.gia, 400); assert.equal(STAFF.dmg, 1.01); assert.equal(HEAL_PCT_PER_SEC, 0.5);
 });
 
 test('Trà sữa xoài hoàng kim: 39 lá, +30 phút tự động hàng yêu hôm nay; thiếu lá thì không mua', () => {
@@ -52,14 +52,14 @@ test('buyGem: đủ lá thì mua, thiếu thì không, id lạ thì không; còn
   const a = buyGem(null, 'hoimau', 155, T); assert.equal(a.ok, true); assert.equal(a.cost, 155); assert.equal(remainSec(a.state, 'hoimau', T), 600); assert.equal(isActive(a.state, 'hoimau', T), true);
   const b = buyGem(a.state, 'hoimau', 155, T + 100_000); assert.equal(remainSec(b.state, 'hoimau', T + 100_000), 1100);
   let s = a.state; for (let i = 0; i < 10; i++) s = buyGem(s, 'hoimau', 155, T).state; assert.equal(remainSec(s, 'hoimau', T), 600 * MAX_STACK);
-  const d = buyGem(null, 'dichchuyen', 150, T); assert.equal(d.cost, 150); assert.equal(remainSec(d.state, 'dichchuyen', T), 1200); assert.equal(buyGem(null, 'dichchuyen', 149, T).ok, false);
+  const d = buyGem(null, 'dichchuyen', 150, T); assert.equal(d.cost, 150); assert.equal(remainSec(d.state, 'dichchuyen', T), 1800); assert.equal(buyGem(null, 'dichchuyen', 149, T).ok, false);
 });
 
 test('hạn dùng: hết giờ thì mất hiệu lực', () => {
   const s = buyGem(null, 'hoimau', 155, T).state;
-  assert.equal(regenMul(s, T + 1000), 5); assert.equal(regenMul(s, T + 600_000), 1); assert.equal(regenMul(null, T), 1);
+  assert.equal(healPerSec(s, T + 1000), 0.5); assert.equal(healPerSec(s, T + 600_000), 0); assert.equal(healPerSec(null, T), 0);
   const d = buyGem(null, 'dichchuyen', 150, T).state;
-  assert.equal(canRevive(d, T + 1_199_000), true); assert.equal(canRevive(d, T + 1_200_000), false); assert.equal(canRevive(null, T), false);
+  assert.equal(canRevive(d, T + 1_799_000), true); assert.equal(canRevive(d, T + 1_800_000), false); assert.equal(canRevive(null, T), false);
 });
 
 test('Gậy như ý: mua một lần, +1% sát thương', () => {

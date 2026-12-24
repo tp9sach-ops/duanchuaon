@@ -1,6 +1,6 @@
 // Gió làm cây lung lay (chỉ đổi đỉnh trong shader, không đụng tới va chạm hay hình học).
-// Tự nhận ra tán cây / thông / tre / cây GLB theo loại hình + màu xanh, rồi gắn đoạn shader vào vật liệu của chúng.
-// Cây GLB nạp nền nên quét lại định kỳ trong 90 giây đầu. Tôn trọng prefers-reduced-motion (không lay).
+// Tự nhận ra tán cây / thông / tre / cây vườn theo loại hình + màu xanh, rồi gắn đoạn shader vào vật liệu của chúng.
+// Một số vật nạp nền nên quét lại định kỳ trong 90 giây đầu. Tôn trọng prefers-reduced-motion (không lay).
 const U = { uWindT: { value: 0 }, uWindH: { value: 11 }, uWindAmp: { value: 0.55 } };
 const seen = new WeakSet();
 
@@ -41,7 +41,7 @@ function isFoliage(o) {
   if (!o.isMesh || !o.geometry) return false;
   const m = o.material;
   if (!m || Array.isArray(m) || m.isShaderMaterial || m.isMeshBasicMaterial || m.isSpriteMaterial) return false;
-  if (o.isInstancedMesh && typeof o.name === 'string' && o.name.startsWith('tree-')) return true;   // cây GLB (glbprops.js)
+  if (o.isInstancedMesh && typeof o.name === 'string' && o.name.startsWith('tree-')) return true;   // cây vườn vẽ bằng code (codeTrees.js)
   const c = m.color; if (!c || !(c.g >= c.r * 0.95 && c.g > c.b)) return false;                       // chỉ vật liệu xanh lá
   const g = o.geometry, t = g.type, p = g.parameters || {};
   if (t === 'IcosahedronGeometry') return (p.radius || 0) >= 1;                                        // tán cây

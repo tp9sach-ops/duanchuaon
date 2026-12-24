@@ -1,4 +1,4 @@
-// Bảy CHƯƠNG của hành trình (Phiên 60): người chơi luôn biết "đang ở chương nào, việc kế tiếp là gì, còn bao nhiêu để xong chương".
+// Các CHƯƠNG của hành trình (Phiên 60): người chơi luôn biết "đang ở chương nào, việc kế tiếp là gì, còn bao nhiêu để xong chương".
 // LOGIC THUẦN (có test: tests/chapters.test.mjs). Thứ tự id trong mỗi chương = thứ tự làm (đi từ gần tới xa, việc cần lá bồ đề để sau).
 // Chương 1 là cốt truyện chăm cây bồ đề (js/world/story.js), không có id nhiệm vụ. Mọi nhiệm vụ trong quests.js phải thuộc đúng MỘT chương (test kiểm).
 export const CHAPTERS = [
@@ -10,6 +10,7 @@ export const CHAPTERS = [
   { id: 'c6', ten: 'An cư', mo: 'Đổi lá bồ đề, mua đất, nâng nhà, bày nội thất.', ids: ['m-doila', 'm-muadat', 'm-nangnha', 'm-noithat'] },
   { id: 'c7', ten: 'Trường kỳ', mo: 'Công phu bền bỉ: nhiều nén hương, nhiều thời kinh, kết thêm bạn đạo.', ids: ['m-nhang', 'm-kinh', 'n-npc'] },
   { id: 'c8', ten: 'Gia nhập phái', mo: 'Đủ Tu Vi 10: làm Lễ Khai Ngộ để chọn Hệ (phái) rồi học chiêu đầu, đánh quái bằng kỹ năng của phái.', ids: ['m-khaingo', 'm-chieu1'] },
+  { id: 'c9', ten: 'Phó bản', mo: 'Gặp người dẫn đường ở bốn cửa rừng, vào phó bản dẹp quái và thu phục boss.', ids: ['m-phoban1', 'n-phoban', 'm-phoban4'] },
 ];
 /** Thứ tự làm của mọi nhiệm vụ (sau cốt truyện). */
 export const CHAIN = CHAPTERS.flatMap((c) => c.ids);

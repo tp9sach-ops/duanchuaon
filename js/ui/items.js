@@ -1,14 +1,14 @@
-// Vật phẩm mua bằng lá bồ đề (mục 1): giao diện. Luật/số: js/world/items.js (có test). Nạp từ js/ui/board.js (initBoard). Đặt LGT.items = { openShop(kind), closeShop(), regenMul(), tryRevive(), dmgMul(), state }.
-// - Mục 3 (14/11): cửa hàng 'banhsr' (NPC "Nhân viên Bánh Sầu Riêng 9 Sạch", nhà phố 9 Sạch bên phải đường làng): Bánh sầu riêng 3 vị 155 lá (×5 hồi máu, 10 phút), Bánh sầu riêng pho mai than tre 150 lá (hồi sinh tại chỗ, 20 phút). Trước đây là "Ngọc hồi máu / Ngọc dịch chuyển" bán ở Kim Hoàn Ngọc Lan.
+// Vật phẩm mua bằng lá bồ đề (mục 1): giao diện. Luật/số: js/world/items.js (có test). Nạp từ js/ui/board.js (initBoard). Đặt LGT.items = { openShop(kind), closeShop(), healPerSec(), tryRevive(), dmgMul(), state }.
+// - Mục 3 (14/11): cửa hàng 'banhsr' (NPC "Nhân viên Bánh Sầu Riêng 9 Sạch", nhà phố 9 Sạch bên phải đường làng): Bánh sầu riêng 3 vị 155 lá (hồi 50% Sinh Lực/giây, 10 phút), Bánh sầu riêng pho mai than tre 150 lá (hồi sinh tại chỗ, 30 phút). Trước đây là "Ngọc hồi máu / Ngọc dịch chuyển" bán ở Kim Hoàn Ngọc Lan.
 //   openShop('kimhoan') (tên cũ) vẫn mở đúng cửa hàng bánh để chỗ nào còn gọi tên cũ không bị hỏng. Cửa hàng 'dienmay' (NPC Điện Máy Lam Sen): Ván trượt 100 lá (js/ui/board.js), Gậy như ý 400 lá, Nón Jingasa 400 lá.
 // - Phiên 163: cửa hàng 'tachhoa' (NPC "Nhân viên Tách Hoa", nhà phố Tách Hoa cạnh 9 Sạch): Trà sữa xoài hoàng kim 39 lá = +30 phút Tự động hàng yêu hôm nay (gọi LGT.farm.addAutoMinutes, js/ui/farm.js).
 // - 14/11: ảnh món (js/data/itemImages.js, data URI WebP nhỏ) hiện trong khung cửa hàng: hoimau / dichchuyen ở 'banhsr', trasua ở 'tachhoa'. Món khác chưa có ảnh thì không hiện.
-// - Hồi máu ×5 / hồi sinh tại chỗ: js/ui/farmCombat.js gọi LGT.items.regenMul() và tryRevive(). Hạn dùng tính theo giờ thật nên đổi tab vẫn chạy.
+// - Hồi 50%/giây / hồi sinh tại chỗ: js/ui/farmCombat.js gọi LGT.items.healPerSec() và tryRevive(). Hạn dùng tính theo giờ thật nên đổi tab vẫn chạy.
 // - Gậy như ý: MUA là có, nhưng chỉ hiện trên tay / có +1% sát thương / vòng sáng lan khi người chơi ĐANG CẦM Gậy như ý (LGT.loadout.weapon === 'nhuy', chọn ở Túi đồ). Mặc định cầm Thương: trả lại cây côn mặc định. Mua gậy xong tự cầm gậy.
 //   Phiên 163: cầm Gậy như ý đánh thường đủ 3 đòn liên tiếp → RỒNG HỒNG bay quanh người (js/ui/dragonFx.js). Chiêu (Chém khí...) gọi swing(số) nên không tính là đánh thường.
 // Nhân vật dựng bằng khối (không phải chibi) thì không đổi hình gậy nhưng vẫn có +1% và vòng sáng. CHƯA nhìn bằng mắt trên máy thật.
 import * as THREE from 'three';
-import { GEMS, STAFF, BAMBOO, BROOM, HAT, TRASUA, afterArmor as aAfter, loadItems, buyGem, buyStaff, buyBamboo, buyBroom, finisherMul as fMul, buyHat, buyTraSua, NONLA, BRANCH, buyNonLa, buyBranch, toggleNonLa, nonLaWorn, toggleHat, hatWorn, armorMul as aMul, remainSec, regenMul as rMul, canRevive, dmgMul as dMul, fmtTime } from '../world/items.js';
+import { GEMS, STAFF, BAMBOO, BROOM, HAT, TRASUA, afterArmor as aAfter, loadItems, buyGem, buyStaff, buyBamboo, buyBroom, finisherMul as fMul, buyHat, buyTraSua, NONLA, BRANCH, buyNonLa, buyBranch, toggleNonLa, nonLaWorn, toggleHat, hatWorn, armorMul as aMul, remainSec, healPerSec as hps, canRevive, dmgMul as dMul, fmtTime } from '../world/items.js';
 import { BOARD } from '../world/board.js';
 import { askConfirm } from './dialog.js';
 import { STAFF_SCALE, STAFF_PINK } from './staffMesh.js';
@@ -174,7 +174,7 @@ export function initItems({ toast = () => {} } = {}) {
     chipList.textContent = '';
     for (const g of GEMS) {
       const left = remainSec(st, g.id), on = left > 0;
-      if (on) chipList.appendChild(el('span', 'it-chip', `${g.ten}${g.id === 'hoimau' ? ' ×5' : ''} · ${fmtTime(left)}`));
+      if (on) chipList.appendChild(el('span', 'it-chip', `${g.ten}${g.id === 'hoimau' ? ' +50%/giây' : ''} · ${fmtTime(left)}`));
       else if (was[g.id]) toast(`${g.ten} đã hết tác dụng.`, 3200);
       was[g.id] = on;
     }
@@ -333,6 +333,6 @@ export function initItems({ toast = () => {} } = {}) {
     return true;
   }
 
-  LGT.items = { openShop, closeShop, regenMul: () => rMul(st), tryRevive, get pinned() { return pin; }, dmgMul: holdDmg, finisherMul: () => (bambooOn() ? fMul(st) : 1), onHit, get bambooOn() { return bambooOn(); }, get bamboo() { return st.tre; }, get broomOn() { return broomOn(); }, get weaponSfx() { return bambooOn() || broomOn(); },   /* Phiên 230: gậy/chổi có tiếng riêng → bỏ tiếng ném đá */  get broom() { return st.choi; }, armorMul: () => aMul(st), afterArmor: (d) => aAfter(d, st), struck, frost: () => { const t = nowS(); return { shield: nonLaWorn(st) && shieldOn(shield, t), snow: t < snowSt.until, ball: t < ballUntil }; }, get state() { return st; }, get staff() { return st.staff; } };
+  LGT.items = { openShop, closeShop, healPerSec: () => hps(st), tryRevive, get pinned() { return pin; }, dmgMul: holdDmg, finisherMul: () => (bambooOn() ? fMul(st) : 1), onHit, get bambooOn() { return bambooOn(); }, get bamboo() { return st.tre; }, get broomOn() { return broomOn(); }, get weaponSfx() { return bambooOn() || broomOn(); },   /* Phiên 230: gậy/chổi có tiếng riêng → bỏ tiếng ném đá */  get broom() { return st.choi; }, armorMul: () => aMul(st), afterArmor: (d) => aAfter(d, st), struck, frost: () => { const t = nowS(); return { shield: nonLaWorn(st) && shieldOn(shield, t), snow: t < snowSt.until, ball: t < ballUntil }; }, get state() { return st; }, get staff() { return st.staff; } };
   return LGT.items;
 }

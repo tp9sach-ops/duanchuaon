@@ -82,9 +82,10 @@ test('cây GLB: tất định, ngoài đường, ngoài vật cản; đăng ký 
   for (const p of STONE_PATHS) assert.ok(walkCenterline(p.pts).ok, p.id + ' bị cây chặn');
 });
 
-test('cây GLB: mỗi loại có chiều cao và file trong assets/models/trees/', () => {
+test('cây vẽ bằng code: mỗi kiểu cây có chiều cao, trọng số và có hình trong codeTrees.js', () => {
+  const src = fs.readFileSync(new URL('../js/scene/codeTrees.js', import.meta.url), 'utf8');
   for (const m of TREE_MODELS) {
     assert.ok(m.h >= 4 && m.h <= 14 && m.w >= 1, m.id + ' thiếu h/w');
-    assert.ok(fs.existsSync(new URL('../assets/models/trees/' + m.id + '.glb', import.meta.url)), m.id + '.glb không có');
+    assert.match(src, new RegExp('\\b' + m.id + ': \\{ kieu:'), m.id + ' chưa có hình');
   }
 });

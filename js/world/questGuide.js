@@ -93,9 +93,16 @@ function visitSteps(q) {
 }
 
 /** Nhiệm vụ cần nhắm đích theo tình huống (người khác, nơi chưa ghé, hoa sen vàng). */
-const DYNAMIC = new Set(['n-npc', 'm-npc', 'm-dao', 'm-loc']);
+const DYNAMIC = new Set(['n-npc', 'm-npc', 'm-dao', 'm-loc', 'm-phoban1', 'n-phoban', 'm-phoban4']);
 
 function dynamicSteps(q, prog, pos, ctx) {
+  if (q.dk.key === 'phoban' || q.dk.key === 'pbquai') {   // Phiên 237: dẫn tới người gác phó bản (m-phoban1 / n-phoban: Rừng Cổ Mộc dễ nhất; m-phoban4: nơi gần nhất CHƯA chinh phục)
+    const done = new Set(q.id === 'm-phoban4' ? (prog.seen.phoban || []) : []);
+    const list = NPCS.filter((n) => n.dungeon && !done.has(n.dungeon) && (q.id === 'm-phoban4' || n.dungeon === 'rungmoc'));
+    const best = list.sort((a, b) => D(pos, a.stand) - D(pos, b.stand))[0];
+    if (!best) return [{ text: 'Bạn đã chinh phục đủ bốn phó bản.' }];
+    return [{ text: `Gặp ${best.ten} (bấm vào nhân vật, hoặc để mình dẫn tới) rồi bấm “Vào phó bản”.`, npc: best }];
+  }
   if (q.id === 'n-npc' || q.id === 'm-npc') {
     const seen = new Set(q.id === 'm-npc' ? (prog.seen.npc || []) : []);   // hằng ngày: ai cũng được; hành trình: người CHƯA từng nói chuyện
     let best = null;

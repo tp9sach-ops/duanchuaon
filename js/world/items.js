@@ -2,15 +2,15 @@
 // Phiên 163: Trà sữa xoài hoàng kim (tiệm trà Tách Hoa): mỗi ly cộng thêm 30 phút Tự động hàng yêu cho HÔM NAY (không có hạn dùng riêng: cộng thẳng vào trần ngày, xem addAutoBonus ở js/world/autoHunt.js).
 // 14/11 (ptg đổi giá theo menu thật): Bánh sầu riêng 3 vị 155 lá, Bánh sầu riêng pho mai than tre 150 lá, Trà sữa xoài hoàng kim 39 lá. Ảnh vật phẩm: js/data/itemImages.js.
 // Mục 3 (14/11): ĐỔI TÊN "Ngọc hồi máu" → "Bánh sầu riêng 3 vị", "Ngọc dịch chuyển" → "Bánh sầu riêng pho mai than tre"; nơi bán chuyển từ Kim Hoàn Ngọc Lan sang tiệm Bánh Sầu Riêng 9 Sạch.
-//   GIỮ NGUYÊN id ('hoimau', 'dichchuyen'), thời lượng và hiệu lực để bản lưu cũ (localStorage 'lgt.items') vẫn đọc được và các chỗ gọi (regenMul / canRevive) không đổi.
+//   GIỮ NGUYÊN id ('hoimau', 'dichchuyen'), thời lượng và hiệu lực để bản lưu cũ (localStorage 'lgt.items') vẫn đọc được và các chỗ gọi (healPerSec / canRevive) không đổi.
 // LOGIC THUẦN (không DOM/three.js), có test: tests/items.test.mjs. Hạn dùng lưu bằng MỐC GIỜ THẬT (Date.now) nên đổi tab / treo web vẫn đếm đúng.
-// Số liệu theo yêu cầu ptg: Bánh sầu riêng 3 vị 155 lá, hồi Sinh Lực nhanh gấp 5, 10 phút. Bánh sầu riêng pho mai than tre 150 lá, hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ (không về cổng chùa), 20 phút. Gậy như ý 400 lá, +1% sát thương, có ánh sáng + hiệu ứng lan khi đánh.
+// Số liệu theo yêu cầu ptg: Bánh sầu riêng 3 vị 155 lá, hồi 50% Sinh Lực mỗi giây (Phiên 237), 10 phút. Bánh sầu riêng pho mai than tre 150 lá, hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ (không về cổng chùa), 30 phút (Phiên 237; trước 20). Gậy như ý 400 lá, +1% sát thương, có ánh sáng + hiệu ứng lan khi đánh.
 
-export const REGEN_MUL = 5;
+export const HEAL_PCT_PER_SEC = 0.5;   // Phiên 237: bánh hồi máu hồi 50% Sinh Lực tối đa mỗi giây (cả khi đang giao tranh)
 export const MAX_STACK = 3;   // mua thêm khi còn hạn thì cộng dồn thời gian, tối đa 3 lần thời lượng gốc
 export const GEMS = [
-  { id: 'hoimau', ten: 'Bánh sầu riêng 3 vị', gia: 155, giay: 600, mo: 'Ăn vào hồi Sinh Lực nhanh gấp 5 lần bình thường trong 10 phút.' },
-  { id: 'dichchuyen', ten: 'Bánh sầu riêng pho mai than tre', gia: 150, giay: 1200, mo: 'Trong 20 phút, hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ (đầy Sinh Lực), không bị đưa về cổng chùa.' },
+  { id: 'hoimau', ten: 'Bánh sầu riêng 3 vị', gia: 155, giay: 600, mo: 'Trong 10 phút, mỗi giây hồi 50% Sinh Lực tối đa, kể cả khi đang đánh.' },
+  { id: 'dichchuyen', ten: 'Bánh sầu riêng pho mai than tre', gia: 150, giay: 1800, mo: 'Trong 30 phút, hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ (đầy Sinh Lực), không bị đưa về cổng chùa.' },
 ];
 export const STAFF = { id: 'nhuy', ten: 'Gậy như ý', gia: 400, dmg: 1.01, mo: 'Gậy đỏ đầu đồng chạm rồng, có ánh sáng; mỗi đòn đánh lan ra một vòng sáng và tăng 1% sát thương. Đánh thường đủ 3 đòn liên tiếp sẽ có rồng hồng bay quanh người. Mua một lần dùng mãi.' };
 
@@ -92,8 +92,8 @@ export function buyBamboo(state, la, now = Date.now()) {
   return { ok: true, reason: '', cost: BAMBOO.gia, state: { ...st, tre: true } };
 }
 
-/** Hệ số hồi Sinh Lực: Bánh sầu riêng 3 vị còn hạn → ×5, không thì ×1. */
-export const regenMul = (st, now = Date.now()) => (isActive(st, 'hoimau', now) ? REGEN_MUL : 1);
+/** Phần Sinh Lực tối đa hồi mỗi giây nhờ Bánh sầu riêng 3 vị: còn hạn → 0,5; không thì 0. */
+export const healPerSec = (st, now = Date.now()) => (isActive(st, 'hoimau', now) ? HEAL_PCT_PER_SEC : 0);
 /** Có được hồi sinh tại chỗ không (Bánh sầu riêng pho mai than tre còn hạn). */
 export const canRevive = (st, now = Date.now()) => isActive(st, 'dichchuyen', now);
 /** Hệ số sát thương: có Gậy như ý → ×1,01. */

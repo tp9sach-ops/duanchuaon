@@ -1,10 +1,9 @@
 // Quái bãi rừng ĐÁNH TRẢ + thanh Sinh Lực người chơi (Phiên 115, G1.6 phần còn thiếu). Chạy SAU initFarm (js/ui/farm.js), không sửa farm.js:
 // đọc LGT.farmView.mons (chính các đối tượng quái của spawn.js), thấy Oán Khí của quái giảm (bị đánh) thì quái nổi giận: đuổi theo, gồng chiêu báo trước (phồng lên) rồi đánh.
 // Hết Sinh Lực → được đưa về cửa chùa (không mất đồ, không mất cấp, GDD mục 8), Tự Động Hàng Yêu dừng. Logic: js/world/monsterAttack.js (có test). Số liệu TẠM: js/data/monsterAI.js.
-// Mục 1 (khôi phục sau khi Phiên 143 ghi đè): Ngọc hồi máu (LGT.items.regenMul() = 5) hồi Sinh Lực nhanh gấp 5; Ngọc dịch chuyển (LGT.items.tryRevive()) hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ, không về cổng chùa. js/ui/items.js đặt LGT.items; chưa có thì mọi thứ chạy như cũ.
+// Phiên 237: bánh hồi máu (LGT.items.healPerSec() = 0,5) hồi 50% Sinh Lực tối đa mỗi giây (thay ×5 và +10% dưới 50% của Phiên 149); Ngọc dịch chuyển (LGT.items.tryRevive()) hết Sinh Lực thì hồi sinh NGAY TẠI CHỖ, không về cổng chùa. js/ui/items.js đặt LGT.items; chưa có thì mọi thứ chạy như cũ.
 // Phiên 145: khi Tự Động Hàng Yêu đang BẬT, hết Sinh Lực thì hồi sức NGAY TẠI CHỖ và đánh tiếp (không dừng tự động, không về cổng chùa); cũng không còn tự dừng khi Sinh Lực thấp. Tự động chỉ dừng khi người chơi tắt / mở bảng / hết 60 phút. Đánh tay (không bật tự động) giữ nguyên: hết máu về cửa chùa.
 // Phiên 149 (theo ý ptg, THAY Phiên 145/147): hết Sinh Lực → (a) CÓ Ngọc dịch chuyển (LGT.items.tryRevive()): hồi sinh TẠI CHỖ, hoặc tại chỗ đã GHIM (LGT.items.pinned) nếu có ghim; Tự động hàng yêu vẫn chạy. (b) KHÔNG có ngọc: về cổng chùa, hồi đầy máu, TẮT tự động hàng yêu và đứng yên ở cổng chùa (đánh tay cũng vậy).
-// Phiên 149: Ngọc hồi máu (×5) mà Sinh Lực còn DƯỚI 50% thì hồi thêm 10% tốc độ (×5,5).
 import { VITALS_CFG } from '../data/monsterAI.js';
 import { provoke, calm, stepMonster, createVitals } from '../world/monsterAttack.js';
 import { statsOf } from '../world/stats.js';
@@ -12,8 +11,6 @@ import { relation } from '../world/elements.js';
 import { RESPAWN } from '../world/yeuquai.js';
 import { SNOW } from '../world/frost.js';
 import { bgTick } from '../bgTick.js';
-
-const LOW_HP_FRAC = 0.5, LOW_HP_REGEN_MUL = 1.1;   // Phiên 149: Ngọc hồi máu — Sinh Lực dưới 50% thì tốc độ hồi ×1,1
 
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
 
@@ -28,12 +25,11 @@ export function initFarmCombat(hud, { toast = () => {} } = {}) {
   const bar = el('i', 'fm-hpbar'), fill = el('i'), txt = el('span', 'fm-hptxt');
   bar.appendChild(fill); box.append(txt, bar); hud.appendChild(box);
 
-  /** Tiến Sinh Lực d giây; có Ngọc hồi máu thì tiến thêm (k − 1) lần nữa khi KHÔNG còn bất tử sau đòn (để hồi nhanh gấp k mà không rút ngắn thời gian bất tử). */
+  /** Tiến Sinh Lực d giây; có bánh hồi máu thì hồi thêm 50% Sinh Lực tối đa mỗi giây (Phiên 237), kể cả đang giao tranh. */
   function stepVit(d) {
     vit.step(d);
-    let k = LGT.items && LGT.items.regenMul ? LGT.items.regenMul() : 1;
-    if (k > 1 && vit.pct < LOW_HP_FRAC) k *= LOW_HP_REGEN_MUL;   // Phiên 149: dưới 50% Sinh Lực → hồi nhanh thêm 10%
-    if (k > 1 && !vit.down && vit.grace <= 0) { const extra = k - 1, whole = Math.floor(extra + 1e-9); for (let i = 0; i < whole; i++) vit.step(d); const frac = extra - whole; if (frac > 1e-6) vit.step(d * frac); }
+    const pct = LGT.items && LGT.items.healPerSec ? LGT.items.healPerSec() : 0;
+    if (pct > 0) vit.heal(vit.max * pct * d);
   }
 
   const autoOn = () => { try { return !!(LGT.farm && LGT.farm.status().auto); } catch (_) { return false; } };

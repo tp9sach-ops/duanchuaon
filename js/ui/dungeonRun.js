@@ -1,6 +1,6 @@
 // Chạy PHÓ BẢN (mục 4d, Phiên 235): đặt quái thật trong zone phó bản theo lượt, quái hồi sinh mạnh/to hơn mỗi lượt, 9 lượt rồi boss chính, thưởng khi chinh phục, lưu qua LGT.dungeonState.
 // Logic: js/world/dungeon.js (lượt/thưởng) + js/world/dungeonRun.js (đặt quái). Quái đi vào LGT.farm.setDungeon → dùng chung đánh/chiêu/thu phục/đánh trả của bãi rừng (js/ui/farm.js, farmCombat.js).
-// Đặt LGT.dungeonRun = { begin(id, mobs), onKill(mon), onDefeat(), get active }. CHƯA nhìn bằng mắt. Mọi chữ qua textContent.
+// Đặt LGT.dungeonRun = { begin(id, mobs), onKill(mon), onDefeat(), get active }. Được nạp từ js/main.js từ Phiên 237. Mọi chữ qua textContent.
 import { onKill as dOnKill, leave as dLeave, describe } from '../world/dungeon.js';
 import { DUNGEON_CFG, vatPhamTen } from '../data/dungeons.js';
 import { newSpawner, fillWave, wakeAll, progressText } from '../world/dungeonRun.js';
@@ -12,12 +12,13 @@ export function initDungeonRun({ toast = () => {} } = {}) {
   const LGT = window.LGT || (window.LGT = {});
   let sp = null, id = '', pending = null, wakeIn = 0, lastT = performance.now();
   const hud = document.createElement('div'); hud.hidden = true; hud.setAttribute('aria-live', 'polite');
-  hud.style.cssText = 'position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:31;pointer-events:none;padding:6px 14px;border-radius:999px;border:1px solid rgba(217,178,95,.8);background:rgba(10,12,22,.82);color:#f1dba0;font:600 14px/1.2 system-ui,sans-serif;text-align:center;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis';
+  hud.style.cssText = 'position:fixed;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:31;pointer-events:none;padding:6px 14px;border-radius:999px;border:1px solid rgba(217,178,95,.8);background:rgba(10,12,22,.82);color:#f1dba0;font:600 14px/1.2 system-ui,sans-serif;text-align:center;white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis';
   document.body.appendChild(hud);
   const S = () => (LGT.dungeonState ? LGT.dungeonState.get() : null);
   const save = (s) => { if (LGT.dungeonState) LGT.dungeonState.set(s); };
   const paint = () => { const s = S(); if (!sp || !s || !s.run) { hud.hidden = true; return; } const d = describe(s, id); hud.textContent = `${d ? d.ten : ''} · ${pending ? 'Chuẩn bị…' : progressText(s.run, DUNGEON_CFG.waves)}`; hud.hidden = false; };
 
+  const act = (type, x) => { try { if (LGT.act) LGT.act(type, x); } catch (_) { /* nhiệm vụ lỗi không làm hỏng trận */ } };
   function end() { sp = null; pending = null; wakeIn = 0; id = ''; if (LGT.farm && LGT.farm.setDungeon) LGT.farm.setDungeon(null); hud.hidden = true; }
   /** Bắt đầu phó bản `dId` với lượt 1 (`mobs` = mảng mobStats từ enter()). Gọi SAU khi đã vào zone phó bản. */
   function begin(dId, mobs) {
@@ -30,7 +31,8 @@ export function initDungeonRun({ toast = () => {} } = {}) {
   function onKill() {
     const s = S(); if (!sp || !s || !s.run) return;
     const R = dOnKill(s, Math.random); save(R.state);
-    if (R.cleared) { end(); celebrate(R); return; }
+    act('pbquai');   // Phiên 237: tiến độ nhiệm vụ phó bản
+    if (R.cleared) { const done = id; end(); celebrate(R); act('phoban', done); return; }
     if (R.nextWave.length) {
       const w = R.state.run.wave;
       pending = { mobs: R.nextWave, at: WAIT_NEXT };

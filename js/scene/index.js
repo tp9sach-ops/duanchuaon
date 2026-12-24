@@ -30,7 +30,7 @@ import { buildOutside } from './outside.js';
 import { buildLand } from './land.js';
 import { buildInterior } from './interior.js';
 import { createGovernor, levelPlan, startLevel, loadSaved, save as savePerf } from './perfLogic.js';
-import { buildGlbTrees } from './glbprops.js';
+import { buildCodeTrees } from './codeTrees.js';
 import { buildFestive } from './festive.js';   // Phiên 236: trang trí Noel / Tết
 import { parseFestive } from '../world/festive.js';
 import { batchStatic, createDetailCuller } from './optimize.js';   // Phiên 236: gộp khối tĩnh cho mượt
@@ -110,7 +110,7 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   const xomScene = buildLand(); scene.add(shade(xomScene.group)); LGT.landScene = xomScene;
   const interior = buildInterior(); scene.add(interior.group); LGT.interiorScene = interior;   // phòng bên trong nhà (Phiên 38, 3d-2b): ẩn tới khi người chơi vào nhà   // khu dân cư + nhà người chơi (Phiên 36)
   const outside = buildOutside(); scene.add(shade(outside.group));   // khu ngoài chùa: làng, chợ, rừng, thác (Phiên 17)
-  const glbTreeSet = buildGlbTrees(); scene.add(glbTreeSet.group);   // cây GLB rải trong vườn (Phiên 14f, Bước 3): nạp nền, từng loại hiện khi nạp xong
+  scene.add(buildCodeTrees().group);   // cây vườn chùa vẽ bằng code (Phiên 237, thay cây GLB nặng)
 
   // --- quần thể chùa (GLB): nạp nền, không chặn màn hình chờ. Lỗi thì bỏ qua.
   loadTemple().then((m) => { if (m) scene.add(m); });
@@ -166,10 +166,6 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   const start = startLevel({ coarse, saved: loadSaved(store), query: location.search });
   const gov = createGovernor({ start: start.level, fixed: start.fixed });
   let level = gov.level, appliedShadowSize = shadowBase, bloomOn = true;
-  // Cây GLB ~1 triệu tam giác: điện thoại / bậc thấp chỉ vẽ một phần (cây nạp nền nên áp lại khi nạp xong).
-  let treeDensity = 1;
-  const thinTrees = () => glbTreeSet.group.traverse((o) => { if (o.isInstancedMesh) { if (o.userData.full == null) o.userData.full = o.count; o.count = Math.max(1, Math.round(o.userData.full * treeDensity)); } });
-  glbTreeSet.ready.then(thinTrees);
   const applyLevel = () => {
     const plan = levelPlan(level, { dpr: devicePixelRatio || 1, shadowBase, mobile: coarse });
     renderer.setPixelRatio(plan.pixelRatio); composer.setPixelRatio(plan.pixelRatio);
@@ -177,7 +173,6 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
     if (plan.shadowSize !== appliedShadowSize) { appliedShadowSize = plan.shadowSize; moonLight.shadow.mapSize.set(plan.shadowSize, plan.shadowSize); if (moonLight.shadow.map) { moonLight.shadow.map.dispose(); moonLight.shadow.map = null; } }
     moonLight.castShadow = plan.shadows;
     outside.group.traverse((o) => { if (o.isInstancedMesh) { if (o.userData.full == null) o.userData.full = o.count; o.visible = plan.forest; o.count = Math.max(1, Math.round(o.userData.full * plan.forestDensity)); o.castShadow = plan.forest && plan.forestShadow; } });   // trong khu ngoài chùa chỉ rừng dùng InstancedMesh (outside.js, hàm mk)
-    treeDensity = plan.treeDensity; thinTrees();
     rainCap = plan.particles === 'low' ? 0.4 : level >= 3 ? 0.7 : 1;
     if (plan.particles === 'low') { fireflies.setCount(40); petals.setCount(30); }
     resize();

@@ -19,7 +19,7 @@ test('cấp hiệu dụng = số lớn hơn của Tu Vi và Cấp công hạnh; 
 
 test('hai nhiệm vụ gia nhập phái có trong QUESTS, thuộc chương 8, ghi nhận qua sự kiện khaingo và dungchieu', () => {
   for (const id of SECT_QUESTS) { assert.ok(questById(id), id); assert.equal(chapterOf(id).n, 8); }
-  assert.equal(CHAPTERS.length, 8);
+  assert.equal(CHAPTERS.length, 9);
   let r = record(emptyProg(), { type: 'khaingo' }); assert.deepEqual(r.done.map((q) => q.id), ['m-khaingo']);
   r = record(r.prog, { type: 'dungchieu' }); r = record(r.prog, { type: 'dungchieu' }); assert.equal(r.done.length, 0, 'mới 2 lần');
   r = record(r.prog, { type: 'dungchieu' }); assert.deepEqual(r.done.map((q) => q.id), ['m-chieu1']);
