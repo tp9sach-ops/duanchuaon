@@ -15,6 +15,7 @@ import { buildNonLa } from './nonLaMesh.js';   // Phiên 236
 import { createFrostFx } from './frostFx.js';
 import { applySlippers } from './slipperMesh.js';   // Phiên 233: dép lào khi dùng chổi
 import { buildSpearMount, buildStaffMount, buildProcBoard, FLY_LIFT, FLY_BOB, VBOB, VBASE } from './board.js';
+import { createSnowRide } from './snowRide.js';   // Phiên 238: người khác cưỡi Nhành cây
 import { createDogPack } from './dogPack.js';   // Phiên 227: bầy chó chạy theo người cưỡi Gậy dạy chó
 
 const SHARED = new Set(['tre', 'choi', 'canh']);   // nhân bản chung hình khối → không hủy
@@ -123,7 +124,10 @@ export function createGearView() {
       const want = g.ride ? (isVan ? VBASE : FLY_LIFT) + Math.sin(s.clock * (isVan ? 9 : 3)) * (isVan ? VBOB : FLY_BOB) : 0;
       s.lift += (want - s.lift) * Math.min(1, 14 * dt);
       for (const k of Object.keys(M)) M[k].visible = false;
-      const m = g.ride ? M[g.ride] : null;
+      const branch = g.ride === 'thuong' && !!g.branch;   // Phiên 238: gói tin gộp Nhành cây với thương → phân biệt bằng đồ đang cầm
+      if (branch && !s.snowRide) { s.snowRide = createSnowRide(); av.group.add(s.snowRide.mesh); }
+      if (s.snowRide) { s.snowRide.mesh.visible = branch; s.snowRide.update(av, dt, branch, av.group.position.y); }
+      const m = g.ride && !branch ? M[g.ride] : null;
       if (m) { m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.scale.setScalar(1); }
       if (g.ride === 'tre' && m) {                                            // Phiên 224: gậy dạy chó cưỡi: chớp vàng đều + vệt vàng
         pulseBamboo(m.userData.staff, s.clock, true);
@@ -137,7 +141,7 @@ export function createGearView() {
         kitOf('nhuy').pulse(m.userData.staff, s.clock, true);
         m.userData.trail.forEach((sp, i) => { sp.material.opacity = Math.max(0, 0.55 - i * 0.055) * (0.7 + 0.3 * Math.sin(s.clock * 10 + i)); });
       }
-      if (av.setBackHidden) av.setBackHidden(!!(m && !isVan));              // cưỡi thương/gậy thì cây đeo lưng biến mất (ván thì giữ)
+      if (av.setBackHidden) av.setBackHidden(branch || !!(m && !isVan));              // cưỡi thương/gậy thì cây đeo lưng biến mất (ván thì giữ)
       av.group.position.y += s.lift;
     }
 

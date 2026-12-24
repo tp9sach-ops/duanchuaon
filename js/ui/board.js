@@ -13,6 +13,8 @@ import { buildStaff, loadStaffGlb, pulseGlows, glowTexture } from './staffMesh.j
 import { buildBambooMount, pulseBamboo } from './bambooMesh.js';
 import { buildBroomMount, pulseBroom } from './broomMesh.js';   // Phiên 230: Chổi cưỡi   // Phiên 224: Gậy dạy chó cưỡi
 
+import { createSnowRide } from './snowRide.js';   // Phiên 238
+
 const VKEY = 'lgt.van', LKEY = 'lgt.loadout', GLB = new URL('../../assets/models/skateboard.glb', import.meta.url).href;
 export const FLY_LIFT = 0.45, FLY_BOB = 0.035, VBOB = 0.006, VBASE = 0.14;   // Phiên 166: xuất ra để js/ui/remoteGear.js vẽ người khác cưỡi giống hệt mình
 const K = 3, SLEN = 2.6, VLEN = 1.1;   // K: cán thương dày gấp 3 (chỉ bề ngang); SLEN: dài cây thương/gậy khi cưỡi; VLEN: dài ván
@@ -82,6 +84,7 @@ export function initBoard({ toast = () => {} } = {}) {
   const mountId = () => cur().hold;
   const nameOf = (id) => (holdById(id) || { ten: 'đồ' }).ten;
 
+  let snowRide = null;
   let on = false, shown = 'thuong', lift = 0, clock = 0, ret = null, vBase = 0.14, glb = null, loading = false, meshes = null;   // ret = { t, id }
   const fighting = () => !!(LGT.combatPose && LGT.combatPose.stance);
   const la = () => (LGT.merit && LGT.merit.leaf ? LGT.merit.leaf.la : 0);
@@ -95,7 +98,7 @@ export function initBoard({ toast = () => {} } = {}) {
     const ox = Math.sin(p.ang) * p.rad, oz = Math.cos(p.ang) * p.rad, oy = 1.1 + (p.lift || 0);
     m.position.set(ox + (hx - ox) * p.blend, oy + (hy - oy) * p.blend, oz + (hz - oz) * p.blend);
     m.rotation.set(0, p.ang + Math.PI / 2, 0);
-    const k = 1 - 0.55 * p.blend; if (ret.id === 'thuong' || ret.id === 'canh') m.scale.set(k / K, k / K, k); else m.scale.setScalar(k);
+    const k = 1 - 0.55 * p.blend; if (ret.id === 'thuong') m.scale.set(k / K, k / K, k); else m.scale.setScalar(k);
     m.visible = true;
   }
 
@@ -114,7 +117,7 @@ export function initBoard({ toast = () => {} } = {}) {
     const proc = buildProcBoard(), vg = new THREE.Group(); vg.name = 'cuoi-van'; vg.add(proc); vg.userData.proc = proc;
     meshes = { thuong: buildSpearMount(), nhuy: buildStaffMount(), tre: buildBambooMount(SLEN), choi: buildBroomMount(SLEN), van: vg };
     for (const k of Object.keys(meshes)) { meshes[k].visible = false; av.group.add(meshes[k]); }
-    meshes.canh = meshes.thuong;   // Phiên 236: cầm Nhành cây thì cưỡi bằng thương
+    snowRide = createSnowRide(); meshes.canh = snowRide.mesh; av.group.add(meshes.canh);   // Phiên 238: cưỡi chính Nhành cây, tuyết phủ + vệt tuyết
     const orig = av.update.bind(av); av.__board = true;
     av.update = (dt) => {
       orig(dt); clock += dt;
@@ -140,6 +143,7 @@ export function initBoard({ toast = () => {} } = {}) {
         }
       }
       if (av.setBackHidden) av.setBackHidden(!!(m && m.visible && id !== 'van'));   // 14/11 (mục 2): thương/gậy đang hiện dưới chân (cưỡi, đang xuống hoặc bay về tay) → ẩn cây đeo sau lưng; ván trượt thì giữ nguyên
+      if (snowRide) snowRide.update(av, dt, on && id === 'canh', av.group.position.y);
       if (av.group) av.group.position.y += lift;
     };
   }

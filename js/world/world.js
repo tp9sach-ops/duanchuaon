@@ -347,7 +347,7 @@ export function createWorld({ scene, camera, canvas, coarse = false, LGT = windo
     airSm = damp(airSm, airY, airY > airSm ? 20 : 9, dt);   // Phiên 197: lên nhanh (nhân vật không vượt khung), xuống ê
     const e = blendShot({ yaw, pitch, dist }, shotK > 0 ? shotCur : null, shotK);
     e.dist *= 1 + Math.min(0.5, airSm * 0.035);   // càng cao camera càng lùi ra (tối đa +50%) để thấy cả mặt đất bên dưới
-    const want = clipCamDist(P, e.yaw, e.pitch, e.dist, solidAt);   // Phiên 31: camera không xuyên tường/vật cản
+    const want = clipCamDist(P, e.yaw, e.pitch, e.dist, solidAt, document.documentElement.classList.contains('phone') ? { minDist: 2.4 } : undefined);   // Phiên 238: điện thoại không cho camera chui vào đầu nhân vật   // Phiên 31: camera không xuyên tường/vật cản
     camD = camD == null ? want : damp(camD, want, want < camD ? 16 : 3, dt);   // bị chắn thì lùi vào nhanh, thoáng thì ra từ từ
     const c = camPose(P, e.yaw, e.pitch, camD);
     if (!cam.init) { cam.x = c.pos.x; cam.y = c.pos.y; cam.z = c.pos.z; cam.lx = c.look.x; cam.ly = c.look.y; cam.lz = c.look.z; cam.init = true; }

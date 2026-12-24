@@ -74,7 +74,7 @@ export function initActionArc() {
     let cx, cy, rA, m = 0;
     if (A) { const r = A.getBoundingClientRect(); if (!r.width) return; cx = r.left + r.width / 2; cy = r.top + r.height / 2; rA = r.width / 2; const mid = dock.querySelector('.dk-b.sz-mid'); m = mid ? mid.getBoundingClientRect().width : rA * 1.2; }
     else { rA = 48 * k; cx = vw - 12 - rA; cy = vh - 214 - rA; m = rA * 1.2; }   // không có nút Đánh thường (đang câu cá/bơi...): giữ cung ở vị trí cũ
-    const base = k * ks * Math.max(64, Math.min(92, 0.11 * Math.min(vw, vh))), f = fitFactor(cy - 56, rA, base, m), { pts, up } = arcPoints(rA, base, f, m);
+    const base = k * ks * (document.documentElement.classList.contains('phone') ? 50 : Math.max(64, Math.min(92, 0.11 * Math.min(vw, vh)))), f = fitFactor(cy - 56, rA, base, m), { pts, up } = arcPoints(rA, base, f, m);
     for (const b of bar.querySelectorAll('.hs-b')) {
       if (b.hidden) continue; const p = pts[b.dataset.slot]; if (!p) continue;
       const x = Math.max(4, Math.round(cx + p.dx - p.s / 2)), y = Math.round(cy - p.dy - p.s / 2), key = x + ',' + y + ',' + Math.round(p.s);

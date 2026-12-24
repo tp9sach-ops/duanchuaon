@@ -50,7 +50,8 @@ const store = {
   sset(k, v) { try { sessionStorage.setItem(k, v); } catch (_) { /* riêng tư */ } },
 };
 /** Phiên 218: chưa chọn gì thì điện thoại mặc định khoá xoay ngang; đã bấm ↻ thì theo lựa chọn ('1'/'0'). */
-const wantLandscape = () => { const v = store.get('dgt.lockLand'); return v === null ? isPhone() : v === '1'; };
+const wantLandscape = () => { if (isPhone()) return true;   // Phiên 238: điện thoại luôn chơi ngang
+  const v = store.get('dgt.lockLand'); return v === null ? isPhone() : v === '1'; };
 
 async function lockLandscape() {
   if (hostFs) { toHost({ cmd: 'lock', land: true }); return; }
@@ -105,10 +106,9 @@ function tip(text) {
 /** Gợi ý "Xoay ngang màn hình" (Phiên 219: thẻ lớn, không tự mờ) cho điện thoại đang cầm dọc: tự ẩn khi đã xoay ngang (CSS), không chặn thao tác; nút "Chơi dọc" tắt hẳn. */
 function initRotateHint() {
   try {
-    if (!isPhone() || store.get('dgt.rotTipOff') === '1' || doc.getElementById('dgt-rot-tip')) return;
+    if (!isPhone() || doc.getElementById('dgt-rot-tip')) return;
     const t = doc.createElement('div'); t.id = 'dgt-rot-tip'; t.setAttribute('role', 'status');
-    t.innerHTML = '<span class="rt-ic" aria-hidden="true">\u{1F4F1}</span><span>Xoay ngang điện thoại để chơi: hình đẹp và đủ nút hơn</span><button type="button">Chơi dọc</button>';
-    t.querySelector('button').addEventListener('click', () => { store.set('dgt.rotTipOff', '1'); t.remove(); });
+    t.innerHTML = '<span class="rt-ic" aria-hidden="true">\u{1F4F1}</span><span>Chạm màn hình để tự xoay ngang. Máy không tự xoay thì hãy xoay ngang điện thoại.</span>';
     doc.body.appendChild(t);
   } catch (_) { /* bỏ qua */ }
 }
@@ -167,7 +167,7 @@ export function initFullscreen() {
     const label = out ? 'Mở game toàn màn hình trong tab mới' : on ? 'Thoát toàn màn hình' : 'Toàn màn hình';
     if (out) btn.innerHTML = '↗<span class="fs-tx"> Toàn màn hình</span>'; else btn.textContent = on ? '✕' : '⛶'; btn.setAttribute('aria-label', label); btn.title = label;
     box.classList.toggle('is-fs', on);
-    rot.hidden = !(on && canRotate && !out);
+    rot.hidden = !(on && canRotate && !out) || isPhone();
     const lk = wantLandscape(); rot.setAttribute('aria-pressed', String(lk)); rot.classList.toggle('on', lk);
   };
   const onToggle = async () => {
@@ -247,8 +247,10 @@ export function initFullscreen() {
     const firstTap = (e) => {
       const t = e.target;
       if (t && t.closest && t.closest('#dgt-fs, #dgt-en-fs, #dgt-rot-tip')) return;
-      if (store.sget('dgt.fsDeclined') === '1' || fsOn() || isStandalone() || outsideOnly() || !canFs) return;
-      doc.removeEventListener('pointerup', firstTap, true);
+      // Phiên 238: đang cầm dọc thì mỗi lần chạm đều thử đưa về ngang (kể cả khi trước đó đã thoát toàn màn hình).
+      const portrait = mq('(orientation: portrait)');
+      if (fsOn() || isStandalone()) { if (portrait) lockLandscape(); return; }
+      if (outsideOnly() || !canFs || (!portrait && store.sget('dgt.fsDeclined') === '1')) return;
       enterFullscreen();
     };
     doc.addEventListener('pointerup', firstTap, true);
