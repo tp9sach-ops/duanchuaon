@@ -16,7 +16,6 @@ html.phone body.ph-open #sound{position:fixed!important;left:246px!important;top
 html.phone body.ph-open [data-ph="note"]{position:fixed!important;left:300px!important;top:60px!important;bottom:auto!important;right:auto!important}
 html.phone body.ph-open .dl-chip{position:fixed!important;left:338px!important;top:54px!important;min-height:40px}
 html.phone body.ph-open #dgt-fs{top:54px!important;left:436px!important;right:auto!important;opacity:1}
-html.phone body.ph-open .st-wrap{display:none!important}
 html.phone body.ph-open .hm-icons,html.phone body.ph-open .hm-wallet{z-index:62}
 @media (orientation:portrait){
   html.phone body.ph-open #sound{left:12px!important;top:108px!important}
@@ -50,3 +49,18 @@ html.phone body.ph-open .tuvi-chip{display:none!important}
   html.phone body.ph-open .dl-chip{left:104px!important;top:190px!important}
   html.phone body.ph-open #dgt-fs{left:204px!important;top:190px!important}
 }
+
+/* Phiên 238: bố cục game mobile — giữa màn hình để trống; nhiệm vụ, dẫn đường, điểm sáng chỉ hiện khi mở ⋯ */
+html.phone body:not(.entering):not(.ph-open) :is(.st-wrap,#hotspots,.online){display:none!important}
+html.phone body:not(.entering) .disclaimer{display:none!important}
+html.phone{--jk:calc(.85*var(--hud-s,1)*var(--btn-k,1)*var(--k-joy,1))}
+html.phone .dk{--dk-a:calc(var(--btn-k,1)*var(--k-atk,1)*76px)!important;--dk-m:calc(var(--btn-k,1)*var(--k-aux,1)*46px)!important;--dk-s:calc(var(--btn-k,1)*var(--k-aux,1)*38px)!important}
+html.phone .tuvi-chip{transform:scale(.72)}
+/* khi đánh: tên + máu quái 1 dải mỏng trên cùng, Sinh Lực 1 dải ngay dưới */
+html.phone .fm-hud{top:calc(env(safe-area-inset-top,0px) + 6px);width:190px;padding:3px 8px;gap:2px;background:rgba(8,10,20,.55);backdrop-filter:none}
+html.phone .fm-name{font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.phone .fm-sub{display:none}
+html.phone .fm-bar{height:5px}
+html.phone .fm-hp{top:calc(env(safe-area-inset-top,0px) + 40px);width:150px;padding:2px 8px;gap:1px;font-size:9.5px;background:rgba(8,10,20,.55)}
+html.phone .fm-hpbar{height:5px}
+@media (orientation:landscape){html.phone .hm-toast{top:calc(env(safe-area-inset-top,0px) + 74px)!important;bottom:auto!important;padding:3px 10px!important;font-size:10.5px!important;pointer-events:none}}
