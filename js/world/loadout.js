@@ -6,16 +6,17 @@ export const HOLDS = [
   { id: 'nhuy', ten: 'Gậy như ý', weapon: true, mo: 'Gậy đỏ hai đầu đồng phát sáng chớp chớp; đánh có sóng sáng lan ra, +1% sát thương. Cầm để đánh, hoặc cưỡi gậy bay.' },
   { id: 'tre', ten: 'Gậy dạy chó', weapon: true, mo: 'Gậy dạy chó vàng hai đầu chớp sáng vàng; đánh nghe tiếng gỗ, +1% sát thương, đòn thường thứ 3 mạnh gấp 3 và có sói khí vàng vồ ra. Cầm để đánh, hoặc cưỡi gậy bay (thu về tay xoay 3 vòng).' },
   { id: 'choi', ten: 'Chổi', weapon: true, mo: 'Chổi quét lá: đánh nghe tiếng quét lá, xột xoạt, có gió nhẹ thổi từ sau lưng; đòn thường thứ 3 là đập chổi, lá cát đá bay tung. Cầm để đánh, hoặc cưỡi chổi bay (thu về tay chổi phi lên cao rồi hạ nhẹ xuống tay).' },
+  { id: 'canh', ten: 'Nhành cây', weapon: true, mo: 'Nhành cây khô đọng tuyết: cứ 3 đòn thường tuyết rơi quanh người làm quái tê buốt, chậm lại; đòn thứ 9 có cầu tuyết khổng lồ lăn tới. Cưỡi thì dùng thương.' },
   { id: 'van', ten: 'Ván trượt', weapon: false, mo: 'Không phải vũ khí, không đánh được; chỉ để lướt đi nhanh gấp 1,5 lần. Vào trận thì bạn đánh bằng vũ khí đã cầm trước đó.' },
 ];
 export const DEFAULT_HOLD = 'thuong';
-export const MOUNT_MUL = { thuong: 1.25, nhuy: 1.25, tre: 1.25, choi: 1.25, van: 1.5 };
+export const MOUNT_MUL = { thuong: 1.25, nhuy: 1.25, tre: 1.25, choi: 1.25, canh: 1.25, van: 1.5 };
 export const holdById = (id) => HOLDS.find((h) => h.id === id) || null;
 export const isWeapon = (id) => { const h = holdById(id); return !!h && h.weapon; };
 
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 /** Đồ đã có. Thương luôn có. owned = { staff: bool, tre: bool, choi: bool, board: bool }. */
-export const ownedMap = (o = {}) => ({ thuong: true, nhuy: !!(isObj(o) && (o.nhuy ?? o.staff)), tre: !!(isObj(o) && o.tre), choi: !!(isObj(o) && o.choi), van: !!(isObj(o) && (o.van ?? o.board)) });   // nhận cả { staff, board } lẫn bản đã chuyển { nhuy, van } (gọi lại không đổi nghĩa)
+export const ownedMap = (o = {}) => ({ thuong: true, nhuy: !!(isObj(o) && (o.nhuy ?? o.staff)), tre: !!(isObj(o) && o.tre), choi: !!(isObj(o) && o.choi), canh: !!(isObj(o) && o.canh), van: !!(isObj(o) && (o.van ?? o.board)) });   // nhận cả { staff, board } lẫn bản đã chuyển { nhuy, van } (gọi lại không đổi nghĩa)
 
 /** Đọc trạng thái đã lưu (chuỗi JSON hoặc đối tượng). Đồ chưa có / lạ → về Thương. Trả { hold, last } (last = vũ khí cầm gần nhất, luôn là vũ khí). */
 export function loadLoadout(raw, owned = ownedMap()) {

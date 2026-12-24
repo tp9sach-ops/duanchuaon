@@ -17,9 +17,9 @@ export const SAVE_DAYS = 7;   // nhớ bậc đã hạ 7 ngày, để lần sau 
 export const clampLevel = (v) => { const n = Math.round(+v); return Number.isFinite(n) ? Math.min(MAX_LEVEL, Math.max(0, n)) : 0; };
 
 /* Việc cần làm ở từng bậc. dpr = devicePixelRatio của máy; shadowBase = cỡ bản đồ bóng gốc (1024 điện thoại / 2048 máy tính). */
-export function levelPlan(level, { dpr = 1, shadowBase = 2048 } = {}) {
+export function levelPlan(level, { dpr = 1, shadowBase = 2048, mobile = false } = {}) {
   const L = clampLevel(level), d = dpr || 1;
-  return {
+  const plan = {
     level: L,
     pixelRatio: L >= 5 ? 0.75 : L >= 4 ? Math.min(d, 1) : L >= 2 ? Math.min(d, 1.25) : L === 1 ? Math.min(d, 1.5) : Math.min(d, 2),
     bloom: L < 2,
@@ -29,7 +29,12 @@ export function levelPlan(level, { dpr = 1, shadowBase = 2048 } = {}) {
     forest: true,                                  // không bao giờ ẩn hẳn rừng nữa
     forestDensity: L >= 5 ? 0.35 : L >= 3 ? 0.7 : 1,   // tỉ lệ cây còn lại (cắt bớt cuối danh sách)
     particles: L >= 5 ? 'low' : 'full',
+    treeDensity: L >= 5 ? 0.35 : L >= 3 ? 0.6 : 1,
   };
+  if (!mobile) return plan;
+  // Phiên 236: ĐIỆN THOẠI / MÁY CẢM ỨNG — đổ bóng và bloom tốn gần gấp đôi công vẽ nên tắt ngay từ đầu; độ phân giải trần 1,5.
+  return { ...plan, pixelRatio: Math.min(plan.pixelRatio, L >= 2 ? 1 : L === 1 ? 1.25 : 1.5), bloom: false, shadows: false, forestShadow: false,
+    forestDensity: Math.min(plan.forestDensity, 0.65), treeDensity: Math.min(plan.treeDensity, 0.6) };
 }
 
 /* Bộ đo: bỏ `warmup` khung đầu (nạp shader, nạp ảnh), rồi mỗi cửa sổ `windowSec` giây tính FPS trung bình.

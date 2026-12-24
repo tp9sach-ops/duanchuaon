@@ -40,7 +40,7 @@ export function initAccount() {
   try {
     if (apiEnabled() && localStorage) {
       client = createAccountClient({ call: callApi, storage: localStorage, subtle: globalThis.crypto && globalThis.crypto.subtle, getUserKey, grant: (list) => applyGrants(list) });
-      sync = createAutoSync(client);
+      sync = createAutoSync(client, { checkMs: 8000, minGapMs: 25000 });   // Phiên 236: lưu lên tài khoản dày hơn (8 giây kiểm tra, cách nhau ≥ 25 giây)
     }
   } catch (e) { console.warn('[Diệu Giang Tự] Tài khoản lỗi:', e && e.message); client = null; sync = null; }
   if (!client) return { client: null, sync: null, ready: Promise.resolve({ ok: true, off: true }), attach() {} };

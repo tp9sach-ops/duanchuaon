@@ -11,10 +11,13 @@ import { kitOf } from './weaponKit.js';   // Phiên 224: gậy phát sáng theo 
 import { buildBambooMount, pulseBamboo } from './bambooMesh.js';
 import { buildBroomMount, pulseBroom } from './broomMesh.js';   // Phiên 230: Chổi
 import { buildHat, HAT_POS } from './hatMesh.js';
+import { buildNonLa } from './nonLaMesh.js';   // Phiên 236
+import { createFrostFx } from './frostFx.js';
 import { applySlippers } from './slipperMesh.js';   // Phiên 233: dép lào khi dùng chổi
 import { buildSpearMount, buildStaffMount, buildProcBoard, FLY_LIFT, FLY_BOB, VBOB, VBASE } from './board.js';
 import { createDogPack } from './dogPack.js';   // Phiên 227: bầy chó chạy theo người cưỡi Gậy dạy chó
 
+const SHARED = new Set(['tre', 'choi', 'canh']);   // nhân bản chung hình khối → không hủy
 const AURA = { regen: { color: 0x7dffb0, r0: 0.55, r1: 0.78 }, revive: { color: 0x7fd0ff, r0: 0.86, r1: 1.04 } };   // Bánh 3 vị: vòng xanh lá nhỏ · Bánh pho mai than tre: vòng xanh trời lớn
 
 function disposeTree(o) {   // chỉ giải phóng hình khối + chất liệu của chính đồ này (texture ánh sáng dùng chung thì KHÔNG hủy)
@@ -49,7 +52,7 @@ export function createGearView() {
     if (!slot) return;
     const kit = kitOf(kind);
     if (slot.mesh && (!kit || slot.kind !== kit.id)) {
-      slot.host.remove(slot.mesh); if (slot.kind !== 'tre' && slot.kind !== 'choi') disposeTree(slot.mesh); slot.mesh = null; slot.kind = '';   // gậy dạy chó / chổi nhân bản chung hình khối → không hủy
+      slot.host.remove(slot.mesh); if (!SHARED.has(slot.kind)) disposeTree(slot.mesh); slot.mesh = null; slot.kind = '';   // gậy dạy chó / chổi nhân bản chung hình khối → không hủy
       if (!kit) for (const c of slot.orig) c.visible = true;       // trả cây côn mặc định
     }
     if (kit && !slot.mesh) {
@@ -88,7 +91,7 @@ export function createGearView() {
     if (!s) { if (!tok) return; s = init(av); }                              // chưa từng có đồ và hiện không có đồ: khỏi tốn gì
     s.clock += dt;
 
-    const held = g.staff ? 'nhuy' : g.bamboo ? 'tre' : g.broom ? 'choi' : '';   // Phiên 224: cầm Gậy như ý hoặc Gậy dạy chó
+    const held = g.staff ? 'nhuy' : g.bamboo ? 'tre' : g.broom ? 'choi' : g.branch ? 'canh' : '';   // Phiên 224: cầm Gậy như ý hoặc Gậy dạy chó
     swapStaff(s.hand, held, 1, s.clock);
     swapStaff(s.back, held, 0.7, s.clock);
 
@@ -97,6 +100,20 @@ export function createGearView() {
     if (head) {
       if (g.hat && !s.hat) { s.hat = buildHat(); s.hat.position.set(HAT_POS.x, HAT_POS.y, HAT_POS.z); head.add(s.hat); if (av.setHat) av.setHat(true); }
       else if (!g.hat && s.hat) { head.remove(s.hat); s.hat = null; if (av.setHat) av.setHat(false); }   // nón dùng chung hình khối đã nạp → không hủy
+    }
+
+    // Phiên 236: nón lá, khiên, tuyết, cầu tuyết của người khác (chỉ để thấy; sát thương do máy của họ tính)
+    if (head) {
+      if (g.nonla && !s.nonla) { s.nonla = buildNonLa(); s.nonla.position.set(HAT_POS.x, HAT_POS.y, HAT_POS.z); head.add(s.nonla); if (av.setHat) av.setHat(true); }
+      else if (!g.nonla && s.nonla) { head.remove(s.nonla); s.nonla = null; if (av.setHat && !s.hat) av.setHat(false); }
+    }
+    const scene = av.group.parent;
+    if (scene && (g.shield || g.snow || g.ball || s.frost)) {
+      if (!s.frost || s.frost.scene !== scene) { if (s.frost) s.frost.dispose(); s.frost = createFrostFx(scene); }
+      const p = av.group.position;
+      s.frost.setShield(g.shield); s.frost.setSnow(g.snow);
+      if (g.ball && !s.ballWas) s.frost.ball(p, av.group.rotation.y, null);
+      s.ballWas = g.ball; s.frost.update(dt, p);
     }
 
     // Cưỡi: đồ hiện dưới chân, người nâng lên (cùng số với js/ui/board.js)
@@ -138,9 +155,11 @@ export function createGearView() {
   /** Dọn toàn bộ đồ đã gắn (người đó rời chùa / dựng lại nhân vật). */
   function drop(av) {
     const s = av && av.__rg; if (!s) return;
-    for (const slot of [s.hand, s.back]) if (slot && slot.mesh) { slot.host.remove(slot.mesh); if (slot.kind !== 'tre' && slot.kind !== 'choi') disposeTree(slot.mesh); slot.mesh = null; slot.kind = ''; for (const c of slot.orig) c.visible = true; }
+    for (const slot of [s.hand, s.back]) if (slot && slot.mesh) { slot.host.remove(slot.mesh); if (!SHARED.has(slot.kind)) disposeTree(slot.mesh); slot.mesh = null; slot.kind = ''; for (const c of slot.orig) c.visible = true; }
     if (s.hat && av.headHost) { av.headHost.remove(s.hat); s.hat = null; }
     applySlippers(av, s.slip, false);
+    if (s.nonla && av.headHost) { av.headHost.remove(s.nonla); s.nonla = null; }
+    if (s.frost) { s.frost.dispose(); s.frost = null; }
     if (s.mounts) { for (const m of Object.values(s.mounts)) { av.group.remove(m); disposeTree(m); } s.mounts = null; }
     if (s.dogs) { s.dogs.dispose(); s.dogs = null; }   // Phiên 227: bầy chó của người đó
     for (const a of Object.values(s.auras)) { av.group.remove(a.m); a.m.geometry.dispose(); a.m.material.dispose(); }

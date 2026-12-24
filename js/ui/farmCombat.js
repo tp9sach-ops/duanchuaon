@@ -10,6 +10,7 @@ import { provoke, calm, stepMonster, createVitals } from '../world/monsterAttack
 import { statsOf } from '../world/stats.js';
 import { relation } from '../world/elements.js';
 import { RESPAWN } from '../world/yeuquai.js';
+import { SNOW } from '../world/frost.js';
 import { bgTick } from '../bgTick.js';
 
 const LOW_HP_FRAC = 0.5, LOW_HP_REGEN_MUL = 1.1;   // Phiên 149: Ngọc hồi máu — Sinh Lực dưới 50% thì tốc độ hồi ×1,1
@@ -67,12 +68,13 @@ export function initFarmCombat(hud, { toast = () => {} } = {}) {
     // 2) quái nổi giận đuổi, gồng chiêu, đánh
     const tv = LGT.farm ? LGT.farm.tuvi : 1, thu = statsOf(tv).thu;
     for (const m of engaged.values()) {
-      const ev = stepMonster(m, dt, p, { thu, max: vit.max, rel: relation(m.he, LGT.he) });
+      const chill = (m.slowUntil || 0) > performance.now() / 1000 ? SNOW.slow : 1;   // Phiên 236: trúng tuyết → đánh / đi chậm 5%
+      const ev = stepMonster(m, dt * chill, p, { thu, max: vit.max, rel: relation(m.he, LGT.he) });
       if (m.wind > 0) m.flash = Math.max(m.flash || 0, 0.55);   // phồng lên báo trước (scene/farm.js vẽ theo m.flash)
       if (!ev) continue;
       if (ev.k === 'calm') engaged.delete(m.uid);
       else if (ev.k === 'windup' && ev.slam) toast(`${m.ten} gồng Giậm Đất! Chạy ra khỏi vòng đỏ.`, 1500);
-      else if (ev.k === 'strike') { const r = vit.take(LGT.items && LGT.items.afterArmor ? LGT.items.afterArmor(ev.dmg) : ev.dmg); /* Phiên 154: Nón Jingasa +3% giáp */ if (r.taken > 0) { try { if (LGT.sfx && LGT.sfx.play) LGT.sfx.play('da-trung'); if (LGT.combatLink && LGT.combatLink.sendHurt) LGT.combatLink.sendHurt(Math.min(9, Math.ceil(r.taken / Math.max(1, vit.max) * 20))); } catch (_) { /* hiệu ứng / phát lỗi không làm hỏng đòn */ } /* Phiên 225: tiếng bị trúng + báo mọi người cùng thấy */ hudUntil = now + 3000; box.classList.add('hurt'); setTimeout(() => box.classList.remove('hurt'), 220); } if (r.down) { defeat(); break; } }
+      else if (ev.k === 'strike') { const r = vit.take(LGT.items && LGT.items.struck ? LGT.items.struck(ev.dmg, m) : ev.dmg); /* Phiên 154: Nón Jingasa +3% giáp */ if (r.taken > 0) { try { if (LGT.sfx && LGT.sfx.play) LGT.sfx.play('da-trung'); if (LGT.combatLink && LGT.combatLink.sendHurt) LGT.combatLink.sendHurt(Math.min(9, Math.ceil(r.taken / Math.max(1, vit.max) * 20))); } catch (_) { /* hiệu ứng / phát lỗi không làm hỏng đòn */ } /* Phiên 225: tiếng bị trúng + báo mọi người cùng thấy */ hudUntil = now + 3000; box.classList.add('hurt'); setTimeout(() => box.classList.remove('hurt'), 220); } if (r.down) { defeat(); break; } }
     }
     stepVit(dt);
     // 3) (Phiên 145) Tự Động Hàng Yêu KHÔNG còn tự dừng khi Sinh Lực thấp — hết Sinh Lực thì defeat() đưa về cổng chùa hồi sức rồi tự quay lại đánh tiếp (Phiên 147).

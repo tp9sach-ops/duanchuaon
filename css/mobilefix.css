@@ -36,3 +36,9 @@ html[data-frame-x=true] #joy{margin-left:var(--vv-left,0px)}
 @media (orientation:landscape) and (max-height:500px){
   body.entering #sound-invite{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;left:calc(var(--sai-l,0px) + 12px)!important;transform:none!important;max-width:176px!important;padding:8px 12px!important;border-radius:16px!important;font-size:12px!important;line-height:1.25!important;white-space:normal!important;text-align:left!important}
 }
+
+/* 9) Phiên 236 (chống giật): máy cảm ứng bỏ lớp hạt nhiễu toàn màn hình và hiệu ứng làm mờ nền (rất tốn GPU). */
+@media (pointer:coarse){
+  #grain{display:none!important}
+  *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}

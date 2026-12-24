@@ -8,7 +8,7 @@
 //   Phiên 163: cầm Gậy như ý đánh thường đủ 3 đòn liên tiếp → RỒNG HỒNG bay quanh người (js/ui/dragonFx.js). Chiêu (Chém khí...) gọi swing(số) nên không tính là đánh thường.
 // Nhân vật dựng bằng khối (không phải chibi) thì không đổi hình gậy nhưng vẫn có +1% và vòng sáng. CHƯA nhìn bằng mắt trên máy thật.
 import * as THREE from 'three';
-import { GEMS, STAFF, BAMBOO, BROOM, HAT, TRASUA, afterArmor as aAfter, loadItems, buyGem, buyStaff, buyBamboo, buyBroom, finisherMul as fMul, buyHat, buyTraSua, toggleHat, hatWorn, armorMul as aMul, remainSec, regenMul as rMul, canRevive, dmgMul as dMul, fmtTime } from '../world/items.js';
+import { GEMS, STAFF, BAMBOO, BROOM, HAT, TRASUA, afterArmor as aAfter, loadItems, buyGem, buyStaff, buyBamboo, buyBroom, finisherMul as fMul, buyHat, buyTraSua, NONLA, BRANCH, buyNonLa, buyBranch, toggleNonLa, nonLaWorn, toggleHat, hatWorn, armorMul as aMul, remainSec, regenMul as rMul, canRevive, dmgMul as dMul, fmtTime } from '../world/items.js';
 import { BOARD } from '../world/board.js';
 import { askConfirm } from './dialog.js';
 import { STAFF_SCALE, STAFF_PINK } from './staffMesh.js';
@@ -22,6 +22,10 @@ import { createWolfFx } from './wolfFx.js';   // Phiên 224: sói khí vàng đ�
 import { wolfRange, headingTo } from '../world/wolfMath.js';
 import { BASIC } from '../world/basicCombo.js';
 import { buildHat, HAT_POS } from './hatMesh.js';
+import { buildNonLa } from './nonLaMesh.js';   // Phiên 236
+import { createFrostFx } from './frostFx.js';
+import { snowTick, ballTick, hurtMonster } from './frostHit.js';
+import { emptyShield, shieldHit, shieldOn, shieldSplit, emptySnow, snowHit } from '../world/frost.js';
 import { createDragonFx, countHit } from './dragonFx.js';
 import { ITEM_IMG } from '../data/itemImages.js';   // 14/11: ảnh món trong khung cửa hàng
 // Phiên 154: Nón Jingasa (Điện Máy, 400 lá): mua xong tự đội lên đầu nhân vật chibi (js/ui/hatMesh.js), +3% giáp = đòn quái đánh trúng bớt 3% (js/ui/farmCombat.js gọi LGT.items.afterArmor()). Cửa hàng có nút Cất nón / Đội nón. Vị trí nón là số TẠM (HAT_POS).
@@ -53,11 +57,16 @@ export function initItems({ toast = () => {} } = {}) {
   const laNow = () => (LGT.merit && LGT.merit.leaf ? LGT.merit.leaf.la : 0);
   const spend = (n) => !!(LGT.merit && LGT.merit.spendLa && LGT.merit.spendLa(n));
   const hatOn = () => hatWorn(st);
+  const nowS = () => performance.now() / 1000;
+  let shield = emptyShield(), snowSt = emptySnow(), ballUntil = 0, frostFx = null;
+  const snowRec = new Map();
+  const frostFor = (av) => { const scene = av && av.group && av.group.parent; if (!scene) return null; if (!frostFx || frostFx.scene !== scene) { if (frostFx) frostFx.dispose(); frostFx = createFrostFx(scene); } return frostFx; };
   // Phiên 224: đang cầm gậy phát sáng nào? 'nhuy' = Gậy như ý (chưa có hệ chọn đồ thì coi như cầm nếu đã mua) · 'tre' = Gậy dạy chó (phải chọn ở Túi đồ) · null = Thương mặc định.
-  const heldKind = () => { const w = LGT.loadout ? LGT.loadout.weapon : null; if (st.staff && (!w || w === 'nhuy')) return 'nhuy'; if (st.tre && w === 'tre') return 'tre'; if (st.choi && w === 'choi') return 'choi'; return null; };   // Phiên 230: 'choi' = Chổi
+  const heldKind = () => { const w = LGT.loadout ? LGT.loadout.weapon : null; if (st.staff && (!w || w === 'nhuy')) return 'nhuy'; if (st.tre && w === 'tre') return 'tre'; if (st.choi && w === 'choi') return 'choi'; if (st.canh && w === 'canh') return 'canh'; return null; };   // Phiên 230: 'choi' = Chổi
   const staffOn = () => heldKind() === 'nhuy';
   const bambooOn = () => heldKind() === 'tre';
   const broomOn = () => heldKind() === 'choi';
+  const branchOn = () => heldKind() === 'canh';
   const holdDmg = () => { const k = heldKind(); return k === 'nhuy' ? dMul(st) : k === 'tre' ? BAMBOO.dmg : 1; };   // +1% sát thương cho cả hai gậy
 
   // ---------- Cửa hàng ----------
@@ -105,6 +114,13 @@ export function initItems({ toast = () => {} } = {}) {
     st = r.state; save(); draw(); toast(`Đã mua ${HAT.ten} (−${r.cost} lá bồ đề). Bạn đã đội nón: +3% giáp.`, 4200);
   }
   function toggleHatUi() { st = toggleHat(st); save(); draw(); toast(hatOn() ? 'Bạn đã đội nón (+3% giáp).' : 'Bạn đã cất nón (hết +3% giáp).', 2600); }
+  async function buyOnceUi(item, buy, after) {   // Phiên 236: Nón lá 300 lá · Nhành cây 600 lá
+    const ok = await confirm(`${item.ten} — ${item.gia} lá bồ đề.\n${item.mo}\nBạn đang có ${laNow()} lá bồ đề. Mua không?`); if (!ok) return;
+    const r = buy(st, laNow()); if (!r.ok) { toast(r.reason === 'owned' ? `Bạn đã có ${item.ten} rồi.` : `Chưa đủ lá bồ đề (cần ${r.cost}, bạn có ${laNow()}).`, 3600); return; }
+    if (!spend(r.cost)) { toast('Chưa đủ lá bồ đề.', 2500); return; }
+    st = r.state; save(); const msg = after(); draw(); toast(`Đã mua ${item.ten} (−${r.cost} lá bồ đề). ${msg}`, 4200);
+  }
+  function toggleNonLaUi() { st = toggleNonLa(st); save(); draw(); toast(nonLaWorn(st) ? 'Bạn đã đội nón lá.' : 'Bạn đã cất nón lá.', 2600); }
   // Phiên 163: Trà sữa xoài hoàng kim — trừ lá rồi cộng 30 phút Tự động hàng yêu cho hôm nay (LGT.farm.addAutoMinutes). Không có farm thì không trừ lá.
   async function buyTraSuaUi() {
     if (!LGT.farm || !LGT.farm.addAutoMinutes) { toast('Tự động hàng yêu chưa sẵn sàng, thử lại sau nhé.', 2600); return; }
@@ -125,6 +141,7 @@ export function initItems({ toast = () => {} } = {}) {
     const la = laNow(); list.textContent = '';
     title.textContent = shopKind === 'banhsr' ? 'Bánh Sầu Riêng 9 Sạch' : shopKind === 'tachhoa' ? 'Tách Hoa' : 'Điện Máy Lam Sen';
     laLine.textContent = `Bạn có ${la} lá bồ đề.`;
+    if (shopKind === 'tachhoa') { const im = el('img', 'it-img'); im.src = 'assets/logo-tachhoa.png'; im.alt = 'Tách Hoa'; im.style.margin = '0 auto 8px'; list.appendChild(im); }
     if (shopKind === 'banhsr') {
       for (const g of GEMS) {
         const left = remainSec(st, g.id), meta = `Giá ${g.gia} lá · tác dụng ${g.giay / 60} phút${left > 0 ? ` · đang có tác dụng, còn ${fmtTime(left)} (mua thêm sẽ cộng dồn)` : ''}`;
@@ -139,6 +156,9 @@ export function initItems({ toast = () => {} } = {}) {
       list.appendChild(row(BAMBOO.ten, BAMBOO.mo, `Giá ${BAMBOO.gia} lá${st.tre ? ' · Bạn đã có' : ''}`, st.tre ? 'Đã có' : 'Mua', !st.tre && la >= BAMBOO.gia, buyBambooUi));
       list.appendChild(row(BROOM.ten, BROOM.mo, `Giá ${BROOM.gia} lá${st.choi ? ' · Bạn đã có' : ''}`, st.choi ? 'Đã có' : 'Mua', !st.choi && la >= BROOM.gia, buyBroomUi));
       list.appendChild(row(HAT.ten, HAT.mo, `Giá ${HAT.gia} lá · +3% giáp${st.hat ? (hatOn() ? ' · Bạn đang đội' : ' · Bạn đã có, đang cất') : ''}`, st.hat ? (hatOn() ? 'Cất nón' : 'Đội nón') : 'Mua', st.hat || la >= HAT.gia, st.hat ? toggleHatUi : buyHatUi));
+      const worn = nonLaWorn(st);
+      list.appendChild(row(NONLA.ten, NONLA.mo, `Giá ${NONLA.gia} lá${st.nonla ? (worn ? ' · Bạn đang đội' : ' · Bạn đã có, đang cất') : ''}`, st.nonla ? (worn ? 'Cất nón' : 'Đội nón') : 'Mua', st.nonla || la >= NONLA.gia, st.nonla ? toggleNonLaUi : () => buyOnceUi(NONLA, buyNonLa, () => 'Bạn đã đội nón lá.')));
+      list.appendChild(row(BRANCH.ten, BRANCH.mo, `Giá ${BRANCH.gia} lá${st.canh ? ' · Bạn đã có' : ''}`, st.canh ? 'Đã có' : 'Mua', !st.canh && la >= BRANCH.gia, () => buyOnceUi(BRANCH, buyBranch, () => { if (LGT.loadout) LGT.loadout.choose('canh', true); return 'Bạn đang cầm nhành cây — đổi vũ khí ở Túi đồ.'; })));
     }
   }
   const closeShop = () => { box.hidden = true; };
@@ -213,6 +233,11 @@ export function initItems({ toast = () => {} } = {}) {
       upd(dt); clock += dt; stepRipples(dt);
       if (dragon) dragon.update(dt, av.group.position);   // Phiên 163: rồng hồng bay theo người chơi
       if (wolf) wolf.update(dt);
+      {   // Phiên 236: khiên nón lá + tuyết
+        const t = nowS(), snowing = t < snowSt.until, shielded = shieldOn(shield, t) && nonLaWorn(st);
+        if (snowing || shielded || frostFx) { const fx = frostFor(av); if (fx) { fx.setSnow(snowing); fx.setShield(shielded); fx.update(dt, av.group.position); } }
+        if (snowing) snowTick(av.group.position, t, snowRec);
+      }
       applySlippers(av, av.__slip || (av.__slip = {}), broomOn());   // Phiên 233: dùng chổi thì mang đôi dép lào
       if (broomFx) broomFx.update(dt);   // Phiên 230                           // Phiên 224: sói khí vàng
       if (skin) {   // Phiên 224: cây trên tay theo bảng KIT (nhuy / tre); đổi gậy → dựng lại
@@ -222,9 +247,12 @@ export function initItems({ toast = () => {} } = {}) {
         if (skin.mesh) kitOf(skin.kind).pulse(skin.mesh, clock, !!av.swinging);
       }
       if (skinH) {   // Phiên 154: đội / cất nón theo trạng thái đã mua
+        const wantL = nonLaWorn(st);
+        if (wantL && !skinH.la) { skinH.la = buildNonLa(); skinH.la.position.set(HAT_POS.x, HAT_POS.y, HAT_POS.z); skinH.host.add(skinH.la); if (skinH.av.setHat) skinH.av.setHat(true); }
+        else if (!wantL && skinH.la) { skinH.host.remove(skinH.la); skinH.la = null; if (skinH.av.setHat && !skinH.mesh) skinH.av.setHat(false); }
         const wantH = hatOn();
         if (wantH && !skinH.mesh) { skinH.mesh = buildHat(); skinH.mesh.position.set(HAT_POS.x, HAT_POS.y, HAT_POS.z); skinH.host.add(skinH.mesh); if (skinH.av.setHat) skinH.av.setHat(true); }
-        else if (!wantH && skinH.mesh) { skinH.host.remove(skinH.mesh); skinH.mesh = null; if (skinH.av.setHat) skinH.av.setHat(false); }
+        else if (!wantH && skinH.mesh) { skinH.host.remove(skinH.mesh); skinH.mesh = null; if (skinH.av.setHat && !skinH.la) skinH.av.setHat(false); }
       }
       if (skinB) {   // Phiên 152: trên lưng — chỉ thay hình, hiện/ẩn do avatar tự lo (backHost.visible)
         const kitB = kitOf(heldKind());
@@ -270,7 +298,23 @@ export function initItems({ toast = () => {} } = {}) {
     const gap = target && Number.isFinite(+target.x) && Number.isFinite(+target.z) ? Math.hypot(target.x - p.x, target.z - p.z) : 0;
     broomFx.spawn({ x: p.x, y: p.y, z: p.z }, target ? headingTo(p, target, ry) : ry, broomRange(gap), false, 0, cnt.w);
   }
+  function onBranchHit(target) {
+    const r = snowHit(snowSt, nowS()); snowSt = r.state; if (r.snow) snowRec.clear();
+    if (!r.ball) return;
+    const av = LGT.world && LGT.world.avatar, fx = frostFor(av); if (!fx) return;
+    const p = av.group.position, ry = av.group.rotation.y, rec = new Map(), aim = target ? { x: target.x, z: target.z } : null;
+    ballUntil = nowS() + 2;
+    fx.ball(p, aim ? headingTo(p, aim, ry) : ry, aim, (x, z) => ballTick(x, z, rec, { x: p.x, z: p.z }));
+  }
+  /** Phiên 236: quái đánh trúng mình: nón lá bật khiên (giáp +30%, phản 20%), không thì giáp Jingasa như cũ. */
+  function struck(dmg, m) {
+    if (!nonLaWorn(st)) return aAfter(dmg, st);
+    const r = shieldHit(shield, nowS()); shield = r.state; if (!r.active) return aAfter(dmg, st);
+    const s = shieldSplit(dmg); if (m && s.back) hurtMonster(m, s.back, LGT.world && LGT.world.pos);
+    return s.taken;
+  }
   function onHit(step, target) {
+    if (branchOn()) { onBranchHit(target); return; }
     if (broomOn()) { onBroomHit(step, target); return; }
     if (!bambooOn()) return;
     try { if (LGT.sfx && LGT.sfx.wood) LGT.sfx.wood(step); } catch (_) { /* tiếng lỗi không làm hỏng đòn đánh */ }
@@ -289,6 +333,6 @@ export function initItems({ toast = () => {} } = {}) {
     return true;
   }
 
-  LGT.items = { openShop, closeShop, regenMul: () => rMul(st), tryRevive, get pinned() { return pin; }, dmgMul: holdDmg, finisherMul: () => (bambooOn() ? fMul(st) : 1), onHit, get bambooOn() { return bambooOn(); }, get bamboo() { return st.tre; }, get broomOn() { return broomOn(); }, get weaponSfx() { return bambooOn() || broomOn(); },   /* Phiên 230: gậy/chổi có tiếng riêng → bỏ tiếng ném đá */  get broom() { return st.choi; }, armorMul: () => aMul(st), afterArmor: (d) => aAfter(d, st), get state() { return st; }, get staff() { return st.staff; } };
+  LGT.items = { openShop, closeShop, regenMul: () => rMul(st), tryRevive, get pinned() { return pin; }, dmgMul: holdDmg, finisherMul: () => (bambooOn() ? fMul(st) : 1), onHit, get bambooOn() { return bambooOn(); }, get bamboo() { return st.tre; }, get broomOn() { return broomOn(); }, get weaponSfx() { return bambooOn() || broomOn(); },   /* Phiên 230: gậy/chổi có tiếng riêng → bỏ tiếng ném đá */  get broom() { return st.choi; }, armorMul: () => aMul(st), afterArmor: (d) => aAfter(d, st), struck, frost: () => { const t = nowS(); return { shield: nonLaWorn(st) && shieldOn(shield, t), snow: t < snowSt.until, ball: t < ballUntil }; }, get state() { return st; }, get staff() { return st.staff; } };
   return LGT.items;
 }

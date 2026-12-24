@@ -5,11 +5,13 @@
 import { buildStaff, loadStaffGlb, pulseGlows, STAFF_SCALE, STAFF_PINK } from './staffMesh.js';
 import { buildBamboo, loadBambooGlb, pulseBamboo, BAMBOO_SCALE, BAMBOO_GOLD } from './bambooMesh.js';
 import { buildBroom, loadBroomGlb, pulseBroom, BROOM_SCALE, BROOM_COLOR } from './broomMesh.js';   // Phiên 230: Chổi
+import { buildBranch, pulseBranch, BRANCH_COLOR } from './branchMesh.js';   // Phiên 236: Nhành cây
 
 export const KIT = Object.freeze({
   nhuy: Object.freeze({ id: 'nhuy', build: buildStaff, load: loadStaffGlb, pulse: pulseGlows, scale: STAFF_SCALE, color: STAFF_PINK, trailKey: 'nhuy' }),
   tre: Object.freeze({ id: 'tre', build: buildBamboo, load: loadBambooGlb, pulse: pulseBamboo, scale: BAMBOO_SCALE, color: BAMBOO_GOLD, trailKey: 'tre' }),
   choi: Object.freeze({ id: 'choi', build: buildBroom, load: loadBroomGlb, pulse: pulseBroom, scale: BROOM_SCALE, color: BROOM_COLOR, trailKey: 'choi' }),
+  canh: Object.freeze({ id: 'canh', build: buildBranch, load: () => {}, pulse: pulseBranch, scale: 1, color: BRANCH_COLOR, trailKey: 'canh' }),
 });
 
 /** Bộ đồ nghề của vũ khí `id`; không phải gậy phát sáng → null. */

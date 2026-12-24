@@ -22,6 +22,7 @@ export function initAccountGate({ form, nameIn, client, hasLegacy, getDraft, onE
   function showErr(code, ctx = {}) {
     err.textContent = errMsg(code, ctx) + (isNetworkError(code) ? ' (mã: ' + code + (ctx.detail ? ' · ' + ctx.detail : '') + ')' : ''); err.hidden = false;   // hiện mã để quản trị biết đúng nguyên nhân
     const f = ctx.field === 'pw2' ? pw2In : ctx.field === 'name' ? nameIn : pwIn;
+    if (code === 'name_taken') { pwIn.value = ''; pw2In.value = ''; try { nameIn.focus({ preventScroll: true }); } catch (_) { /* bỏ qua */ } return; }
     if (code === 'exists' || code === 'bad_login') { pwIn.value = ''; pw2In.value = ''; }
     try { (code === 'exists' ? alt : f).focus({ preventScroll: true }); } catch (_) { /* bỏ qua */ }
   }

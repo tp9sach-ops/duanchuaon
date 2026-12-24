@@ -189,14 +189,14 @@ test('errMsg: báo trùng nêu tên nhân vật; mã lạ → lỗi chung; lỗi
 });
 
 // ---------------------------------------------------------------- máy chủ gas/Accounts.gs
-test('GAS: tạo nhân vật; cùng tên + cùng mật khẩu báo trùng (kể cả hoa/thường); cùng tên khác mật khẩu vẫn tạo được', async () => {
+test('GAS: tạo nhân vật; cùng tên + cùng mật khẩu báo trùng (kể cả hoa/thường); cùng tên khác mật khẩu cũng KHÔNG tạo được (Phiên 236)', async () => {
   const gas = makeGas(), a = device(gas), b = device(gas), c = device(gas), d = device(gas);
   const r1 = await newChar(a, 'Minh An', 'matkhau1'); assert.equal(r1.ok, true); assert.equal(r1.acct.rev, 1);
   const r2 = await newChar(b, 'Minh An', 'matkhau1'); assert.equal(r2.ok, false); assert.equal(r2.error, 'exists');
   assert.match(errMsg(r2.error, { name: r2.name }), /“Minh An”/);
   assert.equal((await newChar(c, 'minh   AN', 'matkhau1')).error, 'exists', 'tên viết hoa/thường khác vẫn là trùng');
-  assert.equal((await newChar(d, 'Minh An', 'matkhau2')).ok, true, 'cùng tên nhưng khác mật khẩu = nhân vật khác');
-  assert.equal(gas.accounts().rows.length, 3, 'tiêu đề + 2 nhân vật; lần báo trùng không tạo hàng');
+  assert.equal((await newChar(d, 'minh  an', 'matkhau2')).error, 'name_taken', 'tên đã có người dùng');
+  assert.equal(gas.accounts().rows.length, 2, 'tiêu đề + 1 nhân vật; lần báo trùng không tạo hàng');
   assert.equal(b.client.account(), null, 'tạo thất bại thì máy không bị gắn tài khoản');
 });
 test('GAS: trong Sheet không có mật khẩu hay khóa dùng lại được; tên "007" không mất số 0 đầu; token chỉ lưu dạng băm', async () => {

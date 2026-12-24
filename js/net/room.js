@@ -12,7 +12,7 @@ import { withGasBridge } from './bridge.js';
 import { netPos } from '../world/interior.js';
 import { ARENA, toNet, fromNet, inNetBox } from '../world/duel.js';
 import { encodeGear } from '../world/gearSync.js';
-import { hatWorn, isActive, canRevive } from '../world/items.js';       // Phiên 166: gửi vật phẩm đang dùng để người khác thấy
+import { hatWorn, nonLaWorn, isActive, canRevive } from '../world/items.js';       // Phiên 166: gửi vật phẩm đang dùng để người khác thấy
 import { createGearView } from '../ui/remoteGear.js';     // Phiên 166: vẽ đồ của người khác (gậy, nón, ván, bánh)
 
 const newId = () => (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10));
@@ -42,7 +42,7 @@ export function initRoom() {
     try {
       const it = LGT.items, s = it && it.state, lo = LGT.loadout, bd = LGT.board, b = bd && bd.status ? bd.status() : null;
       if (!s) return '';
-      return encodeGear({ staff: !!s.staff && (!lo || lo.weapon === 'nhuy'), bamboo: !!s.tre && !!lo && lo.weapon === 'tre', broom: !!s.choi && !!lo && lo.weapon === 'choi', hat: hatWorn(s), regen: isActive(s, 'hoimau'), revive: canRevive(s), ride: b && b.on ? b.hold : '' });
+      return encodeGear({ staff: !!s.staff && (!lo || lo.weapon === 'nhuy'), bamboo: !!s.tre && !!lo && lo.weapon === 'tre', broom: !!s.choi && !!lo && lo.weapon === 'choi', hat: hatWorn(s), regen: isActive(s, 'hoimau'), revive: canRevive(s), ride: b && b.on ? b.hold : '', branch: !!s.canh && !!lo && lo.weapon === 'canh', nonla: nonLaWorn(s), ...(it.frost ? it.frost() : null) });
     } catch (_) { return ''; }
   };
   let client = null, roomName = ''; const sigListeners = new Set();   // Phiên 137: người nghe gói tin giao lưu võ thuật (js/ui/duel.js)

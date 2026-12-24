@@ -1,0 +1,52 @@
+/* Phiên 236: điện thoại — chỉ giữ cần đi, cụm đánh, túi hồ lô, việc kế tiếp; phần còn lại nằm trong nút ⋯ */
+#ph-more{position:fixed;z-index:61;left:calc(env(safe-area-inset-left,0px) + 56px);top:calc(env(safe-area-inset-top,0px) + 8px);width:36px;height:36px;border-radius:50%;border:1px solid rgba(217,178,95,.6);background:rgba(14,10,7,.82);color:#f1dba0;font:700 20px/1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation}
+body.ph-open #ph-more{background:#d9b25f;color:#2a1a08}
+body.entering #ph-more,body.panel-open #ph-more,body.edit-mode #ph-more{display:none}
+html.phone #ui-focus,html.phone #sound-invite,html.phone .dk-tips,html.phone .co-arrow{display:none!important}
+
+/* đóng ngăn: ẩn nút phụ (chỉ khi đã vào chơi) */
+html.phone body:not(.entering):not(.ph-open) :is(.hud-zoom,#bs-gear,#ui-cfg,.dl-chip,#sound,[data-ph="note"],#dgt-fs,#btn-hall,.hm-icons,.hm-wallet,.chip-me){display:none!important}
+
+/* mở ngăn: xếp một hàng ở giữa-trên, không đè cần đi và cụm đánh */
+html.phone body.ph-open .hud-zoom{position:fixed!important;left:12px!important;top:54px!important;bottom:auto!important;flex-direction:row!important;gap:6px!important}
+html.phone body.ph-open .hud-zoom button{width:40px!important;height:40px!important}
+html.phone body.ph-open #bs-gear{position:fixed!important;left:150px!important;top:52px!important}
+html.phone body.ph-open #ui-cfg{position:fixed!important;left:202px!important;top:56px!important}
+html.phone body.ph-open #sound{position:fixed!important;left:246px!important;top:61px!important;bottom:auto!important}
+html.phone body.ph-open [data-ph="note"]{position:fixed!important;left:300px!important;top:60px!important;bottom:auto!important;right:auto!important}
+html.phone body.ph-open .dl-chip{position:fixed!important;left:338px!important;top:54px!important;min-height:40px}
+html.phone body.ph-open #dgt-fs{top:54px!important;left:436px!important;right:auto!important;opacity:1}
+html.phone body.ph-open .st-wrap{display:none!important}
+html.phone body.ph-open .hm-icons,html.phone body.ph-open .hm-wallet{z-index:62}
+@media (orientation:portrait){
+  html.phone body.ph-open #sound{left:12px!important;top:108px!important}
+  html.phone body.ph-open [data-ph="note"]{left:66px!important;top:106px!important}
+  html.phone body.ph-open .dl-chip{left:104px!important;top:100px!important}
+  html.phone body.ph-open #dgt-fs{left:204px!important;top:100px!important}
+}
+
+/* việc kế tiếp + hướng dẫn: gọn lại, không che giữa màn hình */
+html.phone .st-wrap .st-obj{padding:3px 10px!important;min-height:0!important;font-size:11px!important;max-width:220px}
+html.phone .st-wrap .st-obj b{font-size:11.5px!important}
+html.phone .st-wrap .st-act .st-btn{min-height:30px!important;padding:4px 10px!important;font-size:11px!important}
+html.phone .co-card{max-width:250px!important;font-size:11.5px!important;padding:6px!important}
+html.phone .co-card .co-tx{font-size:11.5px!important;margin:4px 0!important}
+html.phone .tuvi-chip{transform:scale(.85);transform-origin:left top}
+@media (orientation:landscape){
+  html.phone .co-card{left:50%!important;right:auto!important;transform:translateX(-50%)!important;top:auto!important;bottom:8px!important}
+}
+
+/* thông báo nằm thấp giữa hai cụm nút, không đè việc kế tiếp */
+html.phone .hm-toast{top:auto!important;bottom:74px!important;left:50%!important;right:auto!important;transform:translateX(-50%)!important;max-width:min(360px,calc(100vw - 24px))!important;width:max-content!important;font-size:11.5px!important}
+html.phone .hm-toast.in{animation:none!important}
+html.phone body.ph-open .tuvi-chip{display:none!important}
+@media (orientation:portrait){html.phone .hm-toast{bottom:176px!important}}
+@media (orientation:portrait){
+  html.phone body.ph-open .hud-zoom{top:142px!important}
+  html.phone body.ph-open #bs-gear{left:150px!important;top:142px!important}
+  html.phone body.ph-open #ui-cfg{left:202px!important;top:146px!important}
+  html.phone body.ph-open #sound{left:12px!important;top:198px!important}
+  html.phone body.ph-open [data-ph="note"]{left:66px!important;top:196px!important}
+  html.phone body.ph-open .dl-chip{left:104px!important;top:190px!important}
+  html.phone body.ph-open #dgt-fs{left:204px!important;top:190px!important}
+}

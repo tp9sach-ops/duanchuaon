@@ -2,8 +2,8 @@
 // Quy tắc ở đây phải GIỐNG gas/Accounts.gs (tên ≤ 20, mật khẩu 6–64, danh sách khóa không đồng bộ, giới hạn dung lượng).
 //
 // Ý tưởng: một tài khoản = (tên nhân vật + mật khẩu). Khóa đăng nhập `key` được TÍNH Ở MÁY NGƯỜI CHƠI bằng PBKDF2
-// (mật khẩu thật không bao giờ rời khỏi máy); máy chủ chỉ lưu sha256(key). Hai người cùng tên nhưng khác mật khẩu
-// là hai nhân vật khác nhau; cùng tên VÀ cùng mật khẩu thì không tạo được (báo trùng).
+// (mật khẩu thật không bao giờ rời khỏi máy); máy chủ chỉ lưu sha256(key).
+// Phiên 236: TÊN KHÔNG ĐƯỢC TRÙNG khi tạo mới (máy chủ trả 'name_taken'). Nhân vật trùng tên tạo từ trước vẫn đăng nhập được bằng mật khẩu riêng.
 
 export const ACCT = {
   NAME_MAX: 20, PW_MIN: 6, PW_MAX: 64,
@@ -14,7 +14,7 @@ export const ACCT = {
 };
 
 /** Khóa localStorage chỉ là cài đặt của từng thiết bị → KHÔNG đồng bộ lên tài khoản. Giữ giống ACCT_DEVICE_KEYS trong gas/Accounts.gs. */
-export const DEVICE_KEYS = ['lgt.acct', 'lgt.perf', 'lgt.sound', 'lgt.vol', 'lgt.vfx', 'lgt.mm', 'lgt.tut', 'lgt.khinhHint'];
+export const DEVICE_KEYS = ['lgt.acct', 'lgt.perf', 'lgt.perf3', 'lgt.sound', 'lgt.vol', 'lgt.vfx', 'lgt.mm', 'lgt.tut', 'lgt.khinhHint'];
 /** Khóa "danh tính" — có mặt không có nghĩa là máy này đã chơi gì. */
 export const IDENTITY_KEYS = ['lgt.name', 'lgt.color', 'lgt.hair', 'lgt.userKey'];
 
@@ -125,6 +125,7 @@ export const ACCT_MSG = {
   pw_long: 'Mật khẩu tối đa 64 ký tự.',
   pw_mismatch: 'Hai ô mật khẩu chưa giống nhau.',
   exists: 'Nhân vật “{name}” với mật khẩu này đã có trên hệ thống nên không tạo mới được. Nếu là nhân vật của bạn, hãy bấm “Đăng nhập”; nếu không, hãy chọn mật khẩu khác.',
+  name_taken: 'Tên “{name}” đã có người dùng. Hãy chọn tên khác (nếu đó là nhân vật của bạn, bấm “Đăng nhập”).',
   bad_login: 'Sai tên hoặc mật khẩu.',
   too_many: 'Bạn đã thử sai quá nhiều lần. Vui lòng chờ khoảng 15 phút rồi thử lại.',
   network: 'Chưa kết nối được máy chủ. Hãy kiểm tra mạng rồi thử lại.',
@@ -141,5 +142,5 @@ export const ACCT_MSG = {
 export const errMsg = (code, ctx = {}) => String(ACCT_MSG[code] || ACCT_MSG.server_error).replace('{name}', ctx.name || '');
 /** Lỗi do NGƯỜI CHƠI tự sửa được (nhập sai, trùng tên, bị khóa tạm...). Mọi mã khác (network, timeout, http_5xx, server_error,
  *  unknown_action = máy chủ GAS chưa được cập nhật Accounts.gs, bad_request...) coi là SỰ CỐ MÁY CHỦ → không được chặn cửa chùa, cho "Chơi tạm". */
-export const USER_ERRORS = new Set(['name_empty', 'name_bad', 'bad_name', 'pw_empty', 'pw_short', 'pw_long', 'pw_mismatch', 'exists', 'bad_login', 'too_many', 'too_big', 'no_crypto', 'bad_token']);
+export const USER_ERRORS = new Set(['name_empty', 'name_bad', 'bad_name', 'name_taken', 'pw_empty', 'pw_short', 'pw_long', 'pw_mismatch', 'exists', 'bad_login', 'too_many', 'too_big', 'no_crypto', 'bad_token']);
 export const isNetworkError = (code) => !USER_ERRORS.has(code);

@@ -41,7 +41,7 @@ test('ảnh vật phẩm nhúng: ba ảnh WebP hợp lệ (RIFF/WEBP), nhỏ, đ
 });
 
 test('loadItems: hỏng → trống; mốc hết hạn quá xa bị kéo về trần', () => {
-  for (const bad of [null, undefined, '', 'xyz', '[]', 5]) assert.deepEqual(loadItems(bad, T), { v: 1, exp: { hoimau: 0, dichchuyen: 0 }, staff: false, tre: false, hat: false, hatOn: false });
+  for (const bad of [null, undefined, '', 'xyz', '[]', 5]) assert.deepEqual(loadItems(bad, T), { v: 1, exp: { hoimau: 0, dichchuyen: 0 }, staff: false, tre: false, choi: false, hat: false, hatOn: false, nonla: false, nonlaOn: false, canh: false });
   const s = loadItems({ exp: { hoimau: T + 99e9 }, staff: true }, T);
   assert.equal(s.exp.hoimau, T + 600 * MAX_STACK * 1000); assert.equal(s.staff, true);
   assert.equal(loadItems({ staff: 'yes' }, T).staff, false);

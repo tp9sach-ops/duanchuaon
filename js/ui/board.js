@@ -77,7 +77,7 @@ export function initBoard({ toast = () => {} } = {}) {
   const saveVan = () => { try { localStorage.setItem(VKEY, JSON.stringify({ own: van.own, on: false })); } catch (_) { /* riêng tư */ } };
   const saveLo = () => { try { localStorage.setItem(LKEY, JSON.stringify(rawLo)); } catch (_) { /* riêng tư */ } };
   // Trạng thái chọn đồ thô (rawLo) không bị ép về Thương khi LGT.items chưa nạp xong: mỗi lần đọc đều lọc lại theo đồ đã có.
-  const owned = () => ownedMap({ nhuy: !!(LGT.items && LGT.items.state && LGT.items.state.staff), tre: !!(LGT.items && LGT.items.state && LGT.items.state.tre), choi: !!(LGT.items && LGT.items.state && LGT.items.state.choi), van: van.own });   // Phiên 224: thêm tre (Gậy dạy chó)
+  const owned = () => ownedMap({ nhuy: !!(LGT.items && LGT.items.state && LGT.items.state.staff), tre: !!(LGT.items && LGT.items.state && LGT.items.state.tre), choi: !!(LGT.items && LGT.items.state && LGT.items.state.choi), canh: !!(LGT.items && LGT.items.state && LGT.items.state.canh), van: van.own });   // Phiên 224: thêm tre (Gậy dạy chó)
   const cur = () => loadLoadout(rawLo, owned());
   const mountId = () => cur().hold;
   const nameOf = (id) => (holdById(id) || { ten: 'đồ' }).ten;
@@ -95,7 +95,7 @@ export function initBoard({ toast = () => {} } = {}) {
     const ox = Math.sin(p.ang) * p.rad, oz = Math.cos(p.ang) * p.rad, oy = 1.1 + (p.lift || 0);
     m.position.set(ox + (hx - ox) * p.blend, oy + (hy - oy) * p.blend, oz + (hz - oz) * p.blend);
     m.rotation.set(0, p.ang + Math.PI / 2, 0);
-    const k = 1 - 0.55 * p.blend; if (ret.id === 'thuong') m.scale.set(k / K, k / K, k); else m.scale.setScalar(k);
+    const k = 1 - 0.55 * p.blend; if (ret.id === 'thuong' || ret.id === 'canh') m.scale.set(k / K, k / K, k); else m.scale.setScalar(k);
     m.visible = true;
   }
 
@@ -114,6 +114,7 @@ export function initBoard({ toast = () => {} } = {}) {
     const proc = buildProcBoard(), vg = new THREE.Group(); vg.name = 'cuoi-van'; vg.add(proc); vg.userData.proc = proc;
     meshes = { thuong: buildSpearMount(), nhuy: buildStaffMount(), tre: buildBambooMount(SLEN), choi: buildBroomMount(SLEN), van: vg };
     for (const k of Object.keys(meshes)) { meshes[k].visible = false; av.group.add(meshes[k]); }
+    meshes.canh = meshes.thuong;   // Phiên 236: cầm Nhành cây thì cưỡi bằng thương
     const orig = av.update.bind(av); av.__board = true;
     av.update = (dt) => {
       orig(dt); clock += dt;

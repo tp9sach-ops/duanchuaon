@@ -7,7 +7,7 @@ const KEY = 'lgt.loadout';
 export function initLoadout({ toast = () => {} } = {}) {
   const LGT = window.LGT || (window.LGT = {});
   if (LGT.loadout) return LGT.loadout;
-  const owned = () => ownedMap({ staff: !!(LGT.items && LGT.items.staff), board: !!(LGT.board && LGT.board.own) });
+  const owned = () => ownedMap({ staff: !!(LGT.items && LGT.items.staff), tre: !!(LGT.items && LGT.items.bamboo), choi: !!(LGT.items && LGT.items.broom), canh: !!(LGT.items && LGT.items.state && LGT.items.state.canh), board: !!(LGT.board && LGT.board.own) });
   let st; try { st = loadLoadout(localStorage.getItem(KEY), owned()); } catch (_) { st = loadLoadout(null, owned()); }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (_) { /* riêng tư */ } };
   // items.js / board.js nạp sau nên lúc đầu chưa biết đã có gậy/ván chưa → đọc lại bản lưu khi chúng sẵn sàng (không ép về thương nếu lúc này chưa nạp xong).
@@ -24,7 +24,7 @@ export function initLoadout({ toast = () => {} } = {}) {
     /** Chọn đồ cầm. Trả true nếu đổi được. Có toast giải thích. */
     choose(id) {
       sync(); const r = chooseHold(st, id, owned());
-      if (!r.ok) { if (r.reason === 'notowned') toast(id === 'van' ? 'Bạn chưa có Ván trượt. Mua ở Điện Máy Lam Sen (100 lá bồ đề).' : 'Bạn chưa có Gậy như ý. Mua ở Điện Máy Lam Sen (400 lá bồ đề).', 3600); return false; }
+      if (!r.ok) { if (r.reason === 'notowned') toast(id === 'van' ? 'Bạn chưa có Ván trượt. Mua ở Điện Máy Lam Sen (100 lá bồ đề).' : `Bạn chưa có ${holdById(id) ? holdById(id).ten : 'món này'}. Mua ở Điện Máy Lam Sen.`, 3600); return false; }
       const was = st.hold; st = r.state; save();
       if (was !== id) toast(id === 'van' ? 'Bạn cầm Ván trượt. Ván không phải vũ khí — vào trận bạn vẫn đánh bằng ' + holdById(st.last).ten + '.' : `Bạn cầm ${holdById(id).ten}.`, 3400);
       return true;

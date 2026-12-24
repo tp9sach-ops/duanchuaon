@@ -14,9 +14,9 @@ test('clampLevel: kẹp 0..5, rác về 0', () => {
 
 test('levelPlan: bậc 0 đầy đủ, bậc 5 nhẹ nhất, chỉ ngày càng nhẹ khi bậc tăng', () => {
   const p0 = levelPlan(0, { dpr: 3, shadowBase: 2048 });
-  assert.deepEqual(p0, { level: 0, pixelRatio: 2, bloom: true, shadows: true, shadowSize: 2048, forestShadow: true, forest: true, forestDensity: 1, particles: 'full' });
+  assert.deepEqual(p0, { level: 0, pixelRatio: 2, bloom: true, shadows: true, shadowSize: 2048, forestShadow: true, forest: true, forestDensity: 1, particles: 'full', treeDensity: 1 });
   const p5 = levelPlan(5, { dpr: 3, shadowBase: 2048 });
-  assert.deepEqual(p5, { level: 5, pixelRatio: 0.75, bloom: false, shadows: false, shadowSize: 1024, forestShadow: false, forest: true, forestDensity: 0.35, particles: 'low' });
+  assert.deepEqual(p5, { level: 5, pixelRatio: 0.75, bloom: false, shadows: false, shadowSize: 1024, forestShadow: false, forest: true, forestDensity: 0.35, particles: 'low', treeDensity: 0.35 });
   let prev = levelPlan(0, { dpr: 2 });
   for (let l = 1; l <= MAX_LEVEL; l++) {
     const p = levelPlan(l, { dpr: 2 });
@@ -143,4 +143,11 @@ test('startLevel: điện thoại cũng bắt đầu ở bậc 0 (Phiên 219); b
   assert.deepEqual(startLevel({ coarse: true, query: '?perf=' }), { level: 0, fixed: false });
   assert.deepEqual(startLevel({ coarse: true, query: '?perf=abc' }), { level: 0, fixed: false });
   assert.deepEqual(startLevel(), { level: 0, fixed: false });
+});
+
+test('levelPlan mobile (Phiên 236): tắt bóng + bloom ngay từ đầu, độ phân giải trần 1,5, cây thưa hơn', () => {
+  for (let l = 0; l <= MAX_LEVEL; l++) {
+    const p = levelPlan(l, { dpr: 3, mobile: true });
+    assert.equal(p.shadows, false); assert.equal(p.bloom, false); assert.ok(p.pixelRatio <= 1.5 && p.treeDensity <= 0.6);
+  }
 });

@@ -8,7 +8,6 @@ import { villageTileTexture } from './textures.js';
 import { STORE_TACHHOA as S } from '../world/outside.js';
 
 const FONT = (wt, px, it = '') => `${it} ${wt} ${px}px "Be Vietnam Pro", "Noto Sans", system-ui, sans-serif`.trim();
-const BLUE = '#0b4fc4', LBLUE = '#7cc3ec';
 
 function liveTex(w, h, draw) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
@@ -20,41 +19,32 @@ function liveTex(w, h, draw) {
 }
 function text(g, s, x, y, font, fill, maxW, align = 'center') { g.font = font; g.fillStyle = fill; g.textAlign = align; g.textBaseline = 'middle'; g.fillText(s, x, y, maxW); }
 
-/** Bông hoa 5 cánh (logo): cánh trắng/xanh, nhụy chấm. */
-function flower(g, cx, cy, r, petal, dot) {
-  g.fillStyle = petal; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; g.beginPath(); g.ellipse(cx + Math.cos(a) * r * 0.5, cy + Math.sin(a) * r * 0.5, r * 0.5, r * 0.36, a, 0, Math.PI * 2); g.fill(); }
-  g.fillStyle = dot; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2 - Math.PI / 2; g.beginPath(); g.arc(cx + Math.cos(a) * r * 0.2, cy + Math.sin(a) * r * 0.2, r * 0.06, 0, Math.PI * 2); g.fill(); }
+/** Phiên 236: LOGO ĐÚNG THEO ẢNH CHỦ TIỆM GỬI (assets/logo-tachhoa.png = ô xanh bo góc; -net = chỉ nét trắng, nền trong). */
+const LOGO_BLUE = '#74a6c9';
+const logoImg = (name, onLoad) => { const im = new Image(); im.onload = () => onLoad(); im.src = new URL(`../../assets/${name}`, import.meta.url).href; return im; };
+function logoTex(w, h, file, paint) {
+  let redraw = null; const im = logoImg(file, () => redraw && redraw());
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  redraw = () => { g.clearRect(0, 0, w, h); paint(g, w, h, im.complete && im.naturalWidth ? im : null); t.needsUpdate = true; };
+  redraw();
+  try { document.fonts?.ready?.then(redraw); } catch (e) { /* giữ phông dự phòng */ }
+  return t;
 }
-/** Logo tách có hoa: bát + quai + bông hoa trên miệng bát, nét trắng. */
-function cupLogo(g, x, y, s, col) {
-  g.strokeStyle = col; g.lineWidth = s * 0.07; g.lineCap = 'round';
-  g.beginPath(); g.moveTo(x + s * 0.12, y + s * 0.55); g.quadraticCurveTo(x + s * 0.15, y + s * 0.95, x + s * 0.5, y + s * 0.95); g.quadraticCurveTo(x + s * 0.85, y + s * 0.95, x + s * 0.88, y + s * 0.55); g.stroke();
-  g.beginPath(); g.ellipse(x + s * 0.5, y + s * 0.55, s * 0.38, s * 0.1, 0, 0, Math.PI * 2); g.stroke();
-  g.beginPath(); g.arc(x + s * 0.92, y + s * 0.68, s * 0.14, -Math.PI / 2, Math.PI / 2); g.stroke();
-  flower(g, x + s * 0.48, y + s * 0.3, s * 0.34, col, '#0b4fc4');
-}
+const fit = (g, im, x, y, hh) => { if (im) g.drawImage(im, x - hh * im.naturalWidth / im.naturalHeight / 2, y - hh / 2, hh * im.naturalWidth / im.naturalHeight, hh); };
 
-/** Biển hiệu: nền xanh dương, viền LED trắng ấm, logo tách-hoa và chữ "Tách Hoa" với chữ o là bông hoa trong vòng tròn trắng. */
-const signTex = () => liveTex(1600, 520, (g, w, h) => {
-  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#0a49bb'); gr.addColorStop(1, '#0e5ed8'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+/** Biển hiệu: nền xanh logo, viền LED trắng ấm, logo ở giữa. */
+const signTex = () => logoTex(1600, 520, 'logo-tachhoa-net.png', (g, w, h, im) => {
+  g.fillStyle = LOGO_BLUE; g.fillRect(0, 0, w, h);
   g.strokeStyle = '#fff3cf'; g.lineWidth = 10; g.strokeRect(9, 9, w - 18, h - 18);
-  cupLogo(g, 70, 90, 340, '#fff');
-  const px = 190, a = 'Tách H', f = FONT(800, px, 'italic'); g.font = f; const aw = g.measureText(a).width, d = px * 0.78, bw = g.measureText('a').width, tot = aw + d + 14 + bw, x0 = 470 + (1090 - tot) / 2, cy = 300;
-  g.fillStyle = 'rgba(0,30,110,.55)'; g.font = f; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(a, x0 + 8, cy + 10); g.fillStyle = '#fff'; g.fillText(a, x0, cy);
-  const ox = x0 + aw + 7 + d / 2; g.fillStyle = '#fff'; g.beginPath(); g.arc(ox, cy + 18, d / 2, 0, Math.PI * 2); g.fill(); flower(g, ox, cy + 18, d * 0.4, '#0b4fc4', '#fff');
-  const ax = x0 + aw + d + 14; g.fillStyle = 'rgba(0,30,110,.55)'; g.fillText('a', ax + 8, cy + 10); g.fillStyle = '#fff'; g.fillText('a', ax, cy);
+  fit(g, im, w / 2, h / 2, 490);
 });
 /** Hai dòng chữ xanh viết tay trên tường trắng phía trên cửa. */
 const mottoTex = () => liveTex(1300, 260, (g, w, h) => { text(g, 'Một tách trà', 40, 70, FONT(700, 100, 'italic'), '#0a3fb0', 1200, 'left'); text(g, 'Một chút hương hoa', 330, 190, FONT(700, 100, 'italic'), '#0a3fb0', 940, 'left'); });
-/** Biển vòm treo trong tiệm: hai thanh vòm xanh + chữ Tách Hoa xanh. */
-const archTex = () => liveTex(900, 300, (g, w, h) => {
-  g.strokeStyle = '#1d6fe0'; g.lineWidth = 12; g.beginPath(); g.moveTo(40, 120); g.quadraticCurveTo(w / 2, -20, w - 40, 120); g.stroke(); g.beginPath(); g.moveTo(40, 150); g.quadraticCurveTo(w / 2, 10, w - 40, 150); g.stroke();
-  g.lineWidth = 8; for (const x of [90, 300, 600, 810]) { g.beginPath(); g.moveTo(x, 70 + Math.abs(x - w / 2) * 0.12); g.lineTo(x, 150); g.stroke(); }
-  g.font = FONT(800, 130, 'italic'); const a = 'Tách H', aw = g.measureText(a).width, d = 96, bw = g.measureText('a').width, x0 = (w - (aw + d + bw + 10)) / 2, cy = 175;
-  g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillStyle = '#1560d8'; g.fillText(a, x0, cy); g.fillStyle = '#fff'; g.beginPath(); g.arc(x0 + aw + d / 2 + 5, cy + 10, d / 2, 0, Math.PI * 2); g.fill(); flower(g, x0 + aw + d / 2 + 5, cy + 10, d * 0.4, '#1560d8', '#fff'); g.fillStyle = '#1560d8'; g.fillText('a', x0 + aw + d + 10, cy);
-});
-/** Rèm noren xanh nhạt có logo mờ. */
-const norenTex = () => liveTex(256, 360, (g, w, h) => { g.fillStyle = LBLUE; g.fillRect(0, 0, w, h); g.fillStyle = '#5fa9d6'; g.fillRect(0, 0, w, 14); g.fillRect(w / 2 - 2, 120, 4, h - 120); cupLogo(g, 20, 210, 90, '#fff'); });
+/** Biển treo trong tiệm: logo. */
+const archTex = () => logoTex(900, 300, 'logo-tachhoa.png', (g, w, h, im) => fit(g, im, w / 2, h / 2, 296));
+/** Rèm noren xanh nhạt có logo. */
+const norenTex = () => logoTex(256, 360, 'logo-tachhoa-net.png', (g, w, h, im) => { g.fillStyle = LOGO_BLUE; g.fillRect(0, 0, w, h); g.fillStyle = '#5b8fb4'; g.fillRect(0, 0, w, 14); g.fillRect(w / 2 - 2, 250, 4, h - 250); fit(g, im, w / 2, 135, 205); });
 /** Mặt hộp menu: ly nâu kem trên nền pastel. */
 const cupFaceTex = (bg) => liveTex(128, 128, (g, w, h) => { g.fillStyle = bg; g.fillRect(0, 0, w, h); g.fillStyle = '#fff6e6'; g.beginPath(); g.moveTo(34, 26); g.lineTo(94, 26); g.lineTo(82, 108); g.lineTo(46, 108); g.fill(); g.fillStyle = '#7a4a2a'; g.fillRect(38, 40, 52, 30); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, 0, w, 10); });
 
@@ -69,7 +59,7 @@ function face(w, h, m, x, y, z, parent, ry = Math.PI / 2) { const o = new THREE.
 const toLocal = (p) => ({ x: S.front - p.x, z: S.z - p.z });
 
 function buildFacade(g) {
-  const W = S.rong, D = S.sau, white = std(0xf4f3ee), lit = glow(0xfafaf6, 0.4), blue = std(0x0b4fc4, { roughness: 0.35 });
+  const W = S.rong, D = S.sau, white = std(0xf4f3ee), lit = glow(0xfafaf6, 0.4), blue = std(0x74a6c9, { roughness: 0.45 });
   const pv = villageTileTexture().clone(); pv.needsUpdate = true; pv.repeat.set(1.1, 1.6);
   const yard = new THREE.Mesh(new THREE.PlaneGeometry(6, W), new THREE.MeshStandardMaterial({ map: pv, roughness: 0.8, color: 0xd8d8d8 })); yard.rotation.x = -Math.PI / 2; yard.position.set(3, 0.05, 0); yard.receiveShadow = true; g.add(yard);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(D, W), std(0xd2b896)); floor.rotation.x = -Math.PI / 2; floor.position.set(-D / 2, 0.06, 0); floor.receiveShadow = true; g.add(floor);

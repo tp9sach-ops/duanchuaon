@@ -31,6 +31,9 @@ import { buildLand } from './land.js';
 import { buildInterior } from './interior.js';
 import { createGovernor, levelPlan, startLevel, loadSaved, save as savePerf } from './perfLogic.js';
 import { buildGlbTrees } from './glbprops.js';
+import { buildFestive } from './festive.js';   // Phiên 236: trang trí Noel / Tết
+import { parseFestive } from '../world/festive.js';
+import { batchStatic, createDetailCuller } from './optimize.js';   // Phiên 236: gộp khối tĩnh cho mượt
 import { buildFishing } from './fishing.js';
 import { buildPondFish } from './pondFish.js';
 import { buildCarry } from './carry.js';
@@ -94,7 +97,8 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   const thung = buildThungCongDuc(); chanh.group.add(thung.group);   // Phiên 80: thùng công đức ở chánh điện
   const tower = buildBellTower(); tower.group.position.set(28, 0, -4); tower.group.rotation.y = -0.25;
   const censer = buildCenser(); censer.group.position.set(0, 0, -8);
-  scene.add(shade(tam), chanh.group, shade(tower.group), shade(censer.group), shade(buildProps()), shade(buildGarden()), shade(buildHouses()), shade(buildCushions())); onProgress?.(0.55);
+  const props = shade(buildProps()), garden = shade(buildGarden()), houses = shade(buildHouses()), cushions = shade(buildCushions());
+  scene.add(shade(tam), chanh.group, shade(tower.group), shade(censer.group), props, garden, houses, cushions); onProgress?.(0.55);
   const hoaSen = buildHoaSen(LGT); scene.add(hoaSen.group);
   const pondFish = buildPondFish(LGT, { reduce }); scene.add(pondFish.group);   // Phiên 77: cá đã thu bơi trong ao riêng (Hồ Rừng), chỉ máy mình thấy
   const fishing = buildFishing(LGT, { reduce, perf: () => level }); scene.add(fishing.group);   // Phiên 48: cảnh câu cá 3D (đọc LGT.fishing.session)
@@ -106,7 +110,7 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   const xomScene = buildLand(); scene.add(shade(xomScene.group)); LGT.landScene = xomScene;
   const interior = buildInterior(); scene.add(interior.group); LGT.interiorScene = interior;   // phòng bên trong nhà (Phiên 38, 3d-2b): ẩn tới khi người chơi vào nhà   // khu dân cư + nhà người chơi (Phiên 36)
   const outside = buildOutside(); scene.add(shade(outside.group));   // khu ngoài chùa: làng, chợ, rừng, thác (Phiên 17)
-  scene.add(buildGlbTrees().group);   // cây GLB rải trong vườn (Phiên 14f, Bước 3): nạp nền, từng loại hiện khi nạp xong
+  const glbTreeSet = buildGlbTrees(); scene.add(glbTreeSet.group);   // cây GLB rải trong vườn (Phiên 14f, Bước 3): nạp nền, từng loại hiện khi nạp xong
 
   // --- quần thể chùa (GLB): nạp nền, không chặn màn hình chờ. Lỗi thì bỏ qua.
   loadTemple().then((m) => { if (m) scene.add(m); });
@@ -118,6 +122,7 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   if (DAY) scene.add(shade(buildLowPolyTrees([...TREES, ...farTrees()].filter((t) => !inHall(t.x ?? t[0], t.z ?? t[1])))));   // cây low-poly xanh như ảnh mẫu
   const pond = buildPond(new THREE.Vector3(0, 0, 14), 10, coarse ? 10 : 18); scene.add(pond.group);
   onProgress?.(0.75);
+  let festive = null; try { festive = buildFestive(parseFestive(location.search, Date.now()), { coarse }); if (festive) scene.add(festive.group); } catch (e) { console.warn('[Diệu Giang Tự] Trang trí lễ lỗi:', e && e.message); }
 
   // --- hạt
   const dot = softDot();
@@ -147,6 +152,7 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const rail = createRail(camera);
+  const cullDetail = createDetailCuller(scene, camera, { k: coarse ? 80 : 180 });   // Phiên 236
   const hotspots = createHotspots(camera, (id) => onPick?.(id));
   // Chế độ đi bộ (mặc định). Thêm ?rail=1 vào địa chỉ để quay lại chế độ camera bay cũ.
   const useRail = new URLSearchParams(location.search).get('rail') === '1';
@@ -160,13 +166,18 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
   const start = startLevel({ coarse, saved: loadSaved(store), query: location.search });
   const gov = createGovernor({ start: start.level, fixed: start.fixed });
   let level = gov.level, appliedShadowSize = shadowBase, bloomOn = true;
+  // Cây GLB ~1 triệu tam giác: điện thoại / bậc thấp chỉ vẽ một phần (cây nạp nền nên áp lại khi nạp xong).
+  let treeDensity = 1;
+  const thinTrees = () => glbTreeSet.group.traverse((o) => { if (o.isInstancedMesh) { if (o.userData.full == null) o.userData.full = o.count; o.count = Math.max(1, Math.round(o.userData.full * treeDensity)); } });
+  glbTreeSet.ready.then(thinTrees);
   const applyLevel = () => {
-    const plan = levelPlan(level, { dpr: devicePixelRatio || 1, shadowBase });
+    const plan = levelPlan(level, { dpr: devicePixelRatio || 1, shadowBase, mobile: coarse });
     renderer.setPixelRatio(plan.pixelRatio); composer.setPixelRatio(plan.pixelRatio);
     bloomOn = plan.bloom;
     if (plan.shadowSize !== appliedShadowSize) { appliedShadowSize = plan.shadowSize; moonLight.shadow.mapSize.set(plan.shadowSize, plan.shadowSize); if (moonLight.shadow.map) { moonLight.shadow.map.dispose(); moonLight.shadow.map = null; } }
     moonLight.castShadow = plan.shadows;
     outside.group.traverse((o) => { if (o.isInstancedMesh) { if (o.userData.full == null) o.userData.full = o.count; o.visible = plan.forest; o.count = Math.max(1, Math.round(o.userData.full * plan.forestDensity)); o.castShadow = plan.forest && plan.forestShadow; } });   // trong khu ngoài chùa chỉ rừng dùng InstancedMesh (outside.js, hàm mk)
+    treeDensity = plan.treeDensity; thinTrees();
     rainCap = plan.particles === 'low' ? 0.4 : level >= 3 ? 0.7 : 1;
     if (plan.particles === 'low') { fireflies.setCount(40); petals.setCount(30); }
     resize();
@@ -214,6 +225,13 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
       else if (!m.map && !m.userData.nightGlow && isLeafGreen(base)) { m.color.setHex(seasonColor(SEA, 'leaf', base, li++)); m.onBeforeCompile = swayPatch; }
       if (m.userData.season === 'grass' || m.userData.wet) wetMats.push({ m, color: m.color.clone(), rough: m.roughness });
     }); }
+  // Phiên 236: gộp khối tĩnh SAU khi đã đổi màu theo mùa. ?gop=0 để tắt khi cần so sánh.
+  if (new URLSearchParams(location.search).get('gop') !== '0') {
+    try { scene.add(batchStatic([tam, props, garden, houses, land.group, outside.group, chanh.group, ...(festive ? [festive.group] : [])], [(t) => land.update(t), (t) => outside.update(t), (t) => chanh.update(t, camera)]).group); }
+    catch (e) { console.warn('[Diệu Giang Tự] Không gộp được khối tĩnh:', e && e.message); }
+  }
+  // Điện thoại: chỉ giữ 2 đèn điểm (mỗi đèn làm MỌI điểm ảnh phải tính thêm một lần).
+  if (coarse) { let kept = 0; const lamps = []; scene.traverse((o) => { if (o.isPointLight) lamps.push(o); }); for (const o of lamps) if (o === warm1 || o === warm2) kept++; else o.visible = false; if (DAY) warm2.visible = false; }
   const WX = parseWeatherParam(location.search);
   const weather = createWeather({ season: SEA.name, level: DAY ? (WX.fixed ? WX.level : null) : 0, shared: DAY && !WX.fixed, nowMs: Date.now() + (LGT.clockOffsetMs || 0) });   // ?dem=1 (đêm cố định cũ) không có thời tiết
   LGT.weather = weather; let wxLevel = weather.level, wetApplied = -1, rainCap = 1;
@@ -293,6 +311,9 @@ export function createScene(canvas, { onProgress, onPick, onArrive } = {}) {
       warm1.intensity *= 0.97 + 0.06 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
     }
 
+    if (festive && !LGT.inHouse) festive.update(t, dt, world ? world.pos : camera.position);
+    if (festive) festive.group.visible = !LGT.inHouse;
+    cullDetail(dt);
     if (bloomOn) composer.render(); else renderer.render(scene, camera);
 
     // Điểm sáng: chỉ hiện khi không có bảng nào mở

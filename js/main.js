@@ -15,6 +15,7 @@ import { initVision } from './ui/vision.js';
 import { initStage } from './ui/stage.js';
 import { initHud } from './ui/hud.js';
 import { initCompact } from './ui/compact.js';
+import { initPhoneHud } from './ui/phoneHud.js';
 import { initRoom } from './net/room.js';
 import { initZones } from './world/zoneRuntime.js';
 import { isNpcSpot } from './world/spots.js';
@@ -91,6 +92,7 @@ async function boot() {
   try { initWind(created.scene); } catch (e) { console.warn('[Diệu Giang Tự] Gió lỗi:', e && e.message); }   // cây lung lay; lỗi thì cây đứng yên
   try { initHud(); } catch (e) { console.warn('[Diệu Giang Tự] HUD lỗi:', e && e.message); }   // màn vào cửa + HUD; lỗi thì giữ giao diện cũ
   try { initCompact(); } catch (e) { console.warn('[Diệu Giang Tự] Giao diện gọn lỗi:', e && e.message); }   // ẩn/hiện nút, sửa HUD bị che trong khung/màn thấp, nút camera (chạy SAU initHud)
+  try { initPhoneHud(); } catch (e) { console.warn('[Diệu Giang Tự] Giao diện điện thoại lỗi:', e && e.message); }   // Phiên 236: nút phụ thu vào ⋯
   // Phiên 147 (khôi phục nối của Phiên 143 bị ghi đè): thanh chiêu của phái + Lễ Khai Ngộ ở bồ đoàn Ngũ Hành (heSkill TRƯỚC khaiNgo vì heSkill đặt LGT.capHieuDung).
   try {
     const hudEl = document.getElementById('hud'), toast = (t, ms) => window.LGT.toast && window.LGT.toast(t, ms);

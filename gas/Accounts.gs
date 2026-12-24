@@ -17,7 +17,7 @@
  */
 var ACCT = { SALT: 'lgt-acct-v1|', NAME_MAX: 20, MAX_SAVE: 150000, CELL: 45000, CELLS: 4, TOKENS_KEEP: 8, FAIL_MAX: 15, FAIL_SEC: 900, GRANTS_KEEP: 10, GRANT_MAX_SEN: 10000000 };
 /** Khóa localStorage chỉ là cài đặt thiết bị — không bao giờ lưu lên tài khoản (giữ giống DEVICE_KEYS trong js/engines/account.js). */
-var ACCT_DEVICE_KEYS = ['lgt.acct', 'lgt.perf', 'lgt.sound', 'lgt.vol', 'lgt.vfx', 'lgt.mm', 'lgt.tut', 'lgt.khinhHint'];
+var ACCT_DEVICE_KEYS = ['lgt.acct', 'lgt.perf', 'lgt.perf3', 'lgt.sound', 'lgt.vol', 'lgt.vfx', 'lgt.mm', 'lgt.tut', 'lgt.khinhHint'];
 // Cột (1-based) trong sheet Accounts
 var AC = { AID: 1, KEY: 2, NAME: 3, CREATED: 4, LOGIN: 5, TOKENS: 6, REV: 7, SID: 8, UPDATED: 9, DATA: 10, GRANT: 14 };
 
@@ -60,6 +60,15 @@ function acctFind_(sh, col, value) {
   for (var i = 0; i < vals.length; i++) if (str_(vals[i][0]) === value) return i + 2;
   return -1;
 }
+/** Phiên 236: tên đã có người dùng chưa (không phân biệt hoa/thường, khoảng trắng, dạng Unicode). */
+function acctNameTaken_(sh, name) {
+  var last = sh.getLastRow();
+  if (last < 2) return false;
+  var want = acctUniq_(name), vals = sh.getRange(2, AC.NAME, last - 1, 1).getValues();
+  for (var i = 0; i < vals.length; i++) if (acctUniq_(vals[i][0]) === want) return true;
+  return false;
+}
+function acctUniq_(s) { var t = acctNorm_(s); return t.normalize ? t.normalize('NFC') : t; }
 function acctRead_(sh, row) { return sh.getRange(row, 1, 1, AC.DATA + ACCT.CELLS - 1).getValues()[0].map(str_); }
 /** Ghi các ô liên tiếp của một hàng từ cột `col`; ép văn bản trước để Sheets không đổi chuỗi số/ngày. Chỉ ghi phần cần đổi (đăng nhập không phải ghi lại cả bản lưu). */
 function acctPut_(sh, row, col, vals) {
@@ -148,6 +157,7 @@ function acctCreate_(req) {
       return { ok: false, error: 'exists' };
     }
     if (acctFind_(sh, AC.AID, aid) > 0) return { ok: false, error: 'bad_request' };
+    if (acctNameTaken_(sh, name)) return { ok: false, error: 'name_taken' };   // Phiên 236: mỗi tên chỉ một nhân vật
     var tk = acctAddToken_(''), now = acctNow_(), parts = acctSplit_(blob.s);
     var rec = [aid, accKey, name, now, now, tk.cell, '1', clean_(req.sid, 64), now].concat(parts);
     acctAppend_(sh, rec);

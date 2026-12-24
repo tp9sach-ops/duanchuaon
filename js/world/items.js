@@ -26,10 +26,14 @@ export const TRASUA = { id: 'trasua', ten: 'Trà sữa xoài hoàng kim', gia: 3
 // Phiên 154: Nón Jingasa (Điện Máy, 400 lá bồ đề): mua một lần, tự đội lên đầu, +3% giáp (đòn quái đánh trúng bớt 3%). Có thể cất / đội lại.
 export const HAT = { id: 'non', ten: 'Nón Jingasa', gia: 400, giap: 0.03, mo: 'Nón lá sơn đen kiểu Jingasa: mua xong tự đội lên đầu nhân vật, tăng 3% giáp (quái đánh bớt đau 3%). Mua một lần dùng mãi.' };
 
+// Phiên 236: Nón lá (300 lá, khiên phản đòn) và Nhành cây (600 lá, tuyết rơi). Số liệu chiêu: js/world/frost.js.
+export const NONLA = { id: 'nonla', ten: 'Nón lá', gia: 300, mo: 'Nón lá đội đầu. Bị quái đánh thì bật vòng phòng vệ xanh lá nhạt 3 giây: giáp +30%, phản lại 20% sát thương; tắt 3 giây sau mới bật lại. Mua một lần dùng mãi.' };
+export const BRANCH = { id: 'canh', ten: 'Nhành cây', gia: 600, mo: 'Cứ 3 đòn đánh thường thì tuyết rơi 3 giây quanh người (rộng gấp 3 tầm rồng bay): quái trúng tuyết mất 2% và chậm 5%; hồi chiêu 5 giây. Đòn thứ 9 có cầu tuyết khổng lồ lăn từ sau lưng tới, gây 20%. Mua một lần dùng mãi.' };
+
 const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
 const int = (x, lo, hi) => (Number.isFinite(+x) ? Math.max(lo, Math.min(hi, Math.floor(+x))) : lo);
 export const gemById = (id) => GEMS.find((g) => g.id === id) || null;
-export const emptyItems = () => ({ v: 1, exp: { hoimau: 0, dichchuyen: 0 }, staff: false, tre: false, choi: false, hat: false, hatOn: false });
+export const emptyItems = () => ({ v: 1, exp: { hoimau: 0, dichchuyen: 0 }, staff: false, tre: false, choi: false, hat: false, hatOn: false, nonla: false, nonlaOn: false, canh: false });
 
 /** Đọc trạng thái đã lưu (chuỗi JSON hoặc đối tượng); hỏng → trống. Mốc hết hạn vô lý (quá xa) bị kéo về trần. */
 export function loadItems(raw, now = Date.now()) {
@@ -39,6 +43,8 @@ export function loadItems(raw, now = Date.now()) {
   s.choi = o.choi === true;   // Phiên 230: Chổi (bản lưu cũ không có → chưa mua)
   s.tre = o.tre === true;   // Phiên 224: Gậy dạy chó (bản lưu cũ không có → chưa mua)
   s.hat = o.hat === true; s.hatOn = s.hat && o.hatOn !== false;   // bản lưu cũ không có hat → chưa mua; đã mua mà không ghi hatOn → đang đội
+  s.nonla = o.nonla === true; s.nonlaOn = s.nonla && o.nonlaOn !== false; if (s.nonlaOn) s.hatOn = false;   // Phiên 236: một đầu chỉ đội một nón
+  s.canh = o.canh === true;
   const e = isObj(o.exp) ? o.exp : {};
   for (const g of GEMS) s.exp[g.id] = int(e[g.id], 0, now + g.giay * MAX_STACK * 1000);
   return s;
@@ -102,13 +108,27 @@ export function buyHat(state, la, now = Date.now()) {
   const st = loadItems(state, now);
   if (st.hat) return { ok: false, reason: 'owned', cost: HAT.gia, state: st };
   if (!(Number(la) >= HAT.gia)) return { ok: false, reason: 'poor', cost: HAT.gia, state: st };
-  return { ok: true, reason: '', cost: HAT.gia, state: { ...st, hat: true, hatOn: true } };
+  return { ok: true, reason: '', cost: HAT.gia, state: { ...st, hat: true, hatOn: true, nonlaOn: false } };
 }
 /** Đội / cất nón (chưa mua thì không đổi gì). */
 export function toggleHat(state, now = Date.now()) {
   const st = loadItems(state, now); if (!st.hat) return st;
-  return { ...st, hatOn: !st.hatOn };
+  return { ...st, hatOn: !st.hatOn, nonlaOn: st.hatOn ? st.nonlaOn : false };
 }
+/** Mua Nón lá (tự đội, cất Jingasa) / Nhành cây. Trả { ok, reason: ''|'owned'|'poor', cost, state }. */
+function buyOnce(state, la, now, item, extra) {
+  const st = loadItems(state, now);
+  if (st[item.id]) return { ok: false, reason: 'owned', cost: item.gia, state: st };
+  if (!(Number(la) >= item.gia)) return { ok: false, reason: 'poor', cost: item.gia, state: st };
+  return { ok: true, reason: '', cost: item.gia, state: { ...st, [item.id]: true, ...extra } };
+}
+export const buyNonLa = (state, la, now = Date.now()) => buyOnce(state, la, now, NONLA, { nonlaOn: true, hatOn: false });
+export const buyBranch = (state, la, now = Date.now()) => buyOnce(state, la, now, BRANCH, {});
+export function toggleNonLa(state, now = Date.now()) {
+  const st = loadItems(state, now); if (!st.nonla) return st;
+  return { ...st, nonlaOn: !st.nonlaOn, hatOn: st.nonlaOn ? st.hatOn : false };
+}
+export const nonLaWorn = (st) => isObj(st) && st.nonla === true && st.nonlaOn === true;
 export const hatWorn = (st) => isObj(st) && st.hat === true && st.hatOn !== false;
 /** Hệ số giáp: đang đội nón → ×0,97 lượng sát thương nhận, không thì ×1. */
 export const armorMul = (st) => (hatWorn(st) ? 1 - HAT.giap : 1);
