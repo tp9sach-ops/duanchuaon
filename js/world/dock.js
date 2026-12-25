@@ -60,7 +60,7 @@ export function dockButtons(c = {}) {
   const fm = isObj(k.farm) ? k.farm : {};   // Phiên 107: quái cố định ở bãi rừng (khác yêu quái hằng tháng): chỉ thêm Ném đá / Thương, vẫn giữ Nhảy, Kỹ năng, Túi hồ lô
   if (fm.active && !yq.active) out.push({ id: 'da', label: 'Đánh thường', big: true, wait: +fm.stoneCd > 0, say: fm.ten ? `Gần: ${fm.ten}` : '' }, { id: 'thuong', label: 'Thương', wait: +fm.spearCd > 0 });
   if (!fm.active && !yq.active && k.combat) out.push({ id: 'da', label: 'Đánh thường', big: true, wait: +fm.stoneCd > 0 }, { id: 'thuong', label: 'Thương', wait: +fm.spearCd > 0 });   // Phiên 190: không có quái vẫn có nút đánh (vung vào không khí, không gây sát thương); chỉ khi dock.js đặt c.combat
-  if (fm.active && !yq.active && fm.canAuto) out.push({ id: 'tudong', label: fm.auto ? 'Dừng đánh' : 'Tự động', hot: !!fm.auto, say: fm.auto ? `Đang tự đánh · còn ${num(fm.autoLeft)} phút hôm nay` : `Tự đánh quái · còn ${num(fm.autoLeft)} phút hôm nay` });   // Phiên 108: Tự Động Hàng Yêu
+  if (fm.canAuto && (fm.active || yq.active)) out.push({ id: 'tudong', label: fm.auto ? 'Dừng đánh' : 'Tự động', hot: !!fm.auto, say: fm.auto ? `Đang tự đánh · còn ${num(fm.autoLeft)} phút hôm nay` : `Tự đánh quái · còn ${num(fm.autoLeft)} phút hôm nay` });   // Phiên 108: Tự Động Hàng Yêu
   if (k.water && !yq.active) out.push({ id: 'cast', label: f.cracked ? 'Sửa cầu' : f.hasOrb ? 'Thả cầu' : 'Mua cầu', big: true, say: f.text ? String(f.text) : '' });
   const hd = isObj(k.head) ? k.head : {};
   if (hd.open) out.push({ id: 'thietdau', label: 'Thiết đầu công', big: true, hot: true, wait: !!hd.wait, say: hd.dist ? `Lao ${hd.dist} m · −${hd.dmg} máu` : '' });   // Phiên 90
@@ -140,7 +140,7 @@ export const SLOT_POS = { A: { r: 1, c: 3 }, B: { r: 1, c: 2 }, E: { r: 1, c: 1 
 export const SLOT_OF = {
   tap: 'A', cast: 'A', thu: 'A', khieng: 'A', nem: 'A', nemnguoi: 'A', lan: 'A', da: 'A',
   phong: 'B', ha: 'B', thanguoi: 'B', thuong: 'B',
-  nhay: 'C', thietdau: 'D', chemkhi: 'E', khiengnguoi: 'E', nemnpc: 'E', tudong: 'F', nemyq: 'F',
+  nhay: 'C', thietdau: 'D', chemkhi: 'E', khiengnguoi: 'E', nemnpc: 'E', tudong: 'F', nemyq: 'T2',
   tui: 'T3', kynang: 'T2', vantruot: 'T1',
 };
 /** Khi nhiều nút cùng muốn ô A: người đứng trước được ô. Đánh nhau/câu cá đứng trước nhặt đồ. */

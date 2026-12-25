@@ -1,5 +1,6 @@
 // Service worker: mở lại được khi mất mạng. Mạng trước, bộ nhớ đệm sau (để luôn thấy bản mới khi có mạng).
 // Đổi VERSION mỗi khi muốn buộc làm mới toàn bộ.
+// Phiên 239: dgt-v225 (người chơi ảo đi theo/tỷ thí/trò chuyện/lịch sử; Tự động tự tung chiêu, chạy được khi có boss theo giờ).
 // Phiên 238: dgt-v224 (điện thoại luôn ngang, HUD gọn kiểu game mobile, cưỡi Nhành cây phủ tuyết + vệt tuyết).
 // Phiên 237: dgt-v223 (quái trong phó bản + nhiệm vụ phó bản, bánh hồi máu 50%/giây, bánh hồi sinh 30 phút, cây vườn vẽ bằng code).
 // Phiên 236: dgt-v222 (điện thoại, chạy mượt hơn, tên nhân vật không trùng, Noel/Tết, logo Tách Hoa, Nón lá, Nhành cây).
@@ -11,7 +12,7 @@
 // Phiên 219: dgt-v206 (nút toàn màn hình trên lớp phim, thẻ xoay ngang, điện thoại bắt đầu ở chất lượng đầy đủ).
 // Phiên 160: file cùng trang luôn hỏi lại máy chủ (cache:'no-cache') để không bị kẹt bản JS/CSS cũ trong bộ nhớ đệm của trình duyệt ~10 phút sau khi đẩy code.
 // Phiên 230: Chổi (js/ui/broomMesh.js, broomFx.js, data/broomGlb.js nạp lười) → v216.
-const VERSION = 'dgt-v224';
+const VERSION = 'dgt-v225';
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(VERSION).then((c) => c.addAll(['./', 'index.html', 'manifest.webmanifest', 'assets/icon.svg', 'assets/icon-192.png']).catch(() => {}))); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', (e) => {

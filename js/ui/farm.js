@@ -11,7 +11,7 @@ import { createSpawner, tickSpawner, rollDrops, hitMonster, nearestMonster, setN
 import { pickMonster, LOCK_RANGE } from '../world/mouseTarget.js';   // Phiên 159: chuột phải 2 lần vào quái = khóa mục tiêu
 import { loadFarm, settleKill, settleBoss, senLeft, tuViOf, killXp } from '../world/farm.js';
 import { quaThuPhuc } from '../world/senThuong.js';   // Phiên 221: mỗi con thu phục = 1 hạt sen cố định
-import { STONE, SPEAR, stoneDamage, spearDamage, rngSeed } from '../world/yeuquai.js';
+import { YQ, STONE, SPEAR, stoneDamage, spearDamage, rngSeed } from '../world/yeuquai.js';
 import { mapAvailable } from '../world/minimap.js';
 import { loadAuto, autoLeft, addAutoTime, addAutoBonus, nextAction, rushTarget } from '../world/autoHunt.js';
 import { blocked } from '../world/layout.js';
@@ -182,7 +182,7 @@ export function initFarm(hud, { toast = () => {} } = {}) {
   function toggleAuto() {
     if (running) { stopAuto('Đã tắt tự động hàng yêu.'); if (LGT.sfx) LGT.sfx.play('tu-dong-tat'); return; }
     if (autoLeft(auto, Date.now()) <= 0) { toast('Hôm nay bạn đã dùng hết thời gian tự động hàng yêu. Mai dùng tiếp, hoặc uống Trà sữa xoài hoàng kim ở Tách Hoa để có thêm 30 phút!', 4200); return; }
-    if (!here() || bossOn()) return;
+    if (!here()) return;
     running = true; if (LGT.sfx) LGT.sfx.play('tu-dong-bat'); toast(`Tự động hàng yêu BẬT: nhân vật tự lao vào quái trong ${FARM_CFG.autoRange} m rồi múa côn đánh. Mở bảng sẽ tự dừng; chuyển sang tab khác thì nhân vật vẫn tiếp tục đánh.`, 4200);
   }
   /** Phiên 163: cộng `min` phút vào trần Tự động hàng yêu HÔM NAY (Trà sữa xoài hoàng kim). Trả số phút còn lại hôm nay. Nếu đang hết giờ thì bấm nút Tự động lại là chạy tiếp. */
@@ -191,12 +191,25 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     if (sec > 0) { auto = addAutoBonus(auto, sec, now); saveAuto(); }
     return Math.floor(autoLeft(auto, now) / 60);
   }
+  // Phiên 239: boss theo giờ (yêu quái hằng tháng) — Tự động vẫn chạy, đánh bằng LGT.yq.
+  const yqBoss = () => (bossOn() && LGT.yq.boss ? LGT.yq.boss : null);
+  const yqBody = (b) => (YQ[b.type] ? YQ[b.type].body : 1.8);
+  let skillAt = 0;
+  const autoCast = () => { const n = performance.now(); if (n < skillAt || !LGT.heSkill || !LGT.heSkill.autoCast) return; if (LGT.heSkill.autoCast()) skillAt = n + 1200; };
+  function autoBoss(b) {
+    const s = LGT.yq.status ? LGT.yq.status() : {}, body = yqBody(b), d = gap(b, pos());
+    if (d - body <= SPEAR.range + 3) autoCast();
+    const act = nextAction({ gap: d, body, stoneReady: !(s.stoneCd > 0), spearReady: !(s.spearCd > 0), spearRange: SPEAR.range, range: 40 });
+    if (act === 'spear') LGT.yq.spear(); else if (act === 'stone') LGT.yq.stone(); else if (act === 'rush') rushPoint(b, body);
+  }
   function autoStep(dt) {
     if (LGT.panelOpen || LGT.heldBy || (LGT.world && LGT.world.mode && LGT.world.mode !== 'free')) return stopAuto('Tự động hàng yêu đã dừng.');
     const r = addAutoTime(auto, dt, Date.now()); auto = r.state; if (performance.now() - autoSaved > 5000) { autoSaved = performance.now(); saveAuto(); }
     if (r.out) return stopAuto('Hết thời gian tự động hàng yêu hôm nay. Mai dùng tiếp, hoặc uống Trà sữa xoài hoàng kim ở Tách Hoa nhé!');
+    const yb = yqBoss(); if (yb) return autoBoss(yb);
     const p = pos(); let best = null, bd = Infinity; for (const m of allMons()) { const d = gap(m, p); if (d < bd) { bd = d; best = m; } }
     if (!best) return;
+    if (bd <= FARM_CFG.autoRange && bd - bodyOf(best) <= SPEAR.range + 3) autoCast();
     const act = nextAction({ gap: bd, body: bodyOf(best), stoneReady: cdStone <= 0, spearReady: cdSpear <= 0, spearRange: SPEAR.range });
     if (act === 'spear') spear(); else if (act === 'stone') stone();
     else if (act === 'rush') rush(best);
@@ -216,7 +229,7 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     const now = performance.now(), dt = Math.min(typeof document !== 'undefined' && document.hidden ? 1 : 0.25, (now - lastT) / 1000); lastT = now;   // Phiên 143: tab ẩn → nhịp có thể thưa, cho phép bước dài hơn để game không chậm lại
     cdStone = Math.max(0, cdStone - dt); cdSpear = Math.max(0, cdSpear - dt);
     const p = pos();
-    if (!p || !here() || bossOn()) { stopAuto('Tự động hàng yêu đã dừng.'); if (view.mons.length) { view.mons = []; view.stones = []; view.target = ''; } box.hidden = true; return; }
+    if (!p || !here() || bossOn()) { if (view.mons.length) { view.mons = []; view.stones = []; view.target = ''; } box.hidden = true; if (!p || !here()) stopAuto('Tự động hàng yêu đã dừng.'); else if (running) autoStep(dt); return; }
     const mons = [];
     if (pbSp) {   // Phiên 237: trong phó bản chỉ có quái của lượt (không hồi sinh tự động, không sinh quái bãi rừng)
       for (const m of pbSp.mons) { m.uid = `pb:${m.id}`; m.flash = Math.max(0, (m.flash || 0) - dt); mons.push(m); }
@@ -248,7 +261,13 @@ export function initFarm(hud, { toast = () => {} } = {}) {
   bgTick.on(tick);   // Phiên 143: nhịp từ Worker → chạy tiếp cả khi chuyển tab khác
 
   // Phiên 143: chiêu của phái (js/ui/heSkill.js) đánh quái gần nhất. skillReady() → { ok } | { ok:false, reason:'khong-quai'|'xa' }; skillHit(heSo) → { ok, dmg, ten }.
-  function skillReady() { const t = target(); if (!t) return { ok: false, reason: 'khong-quai' }; if (gap(t, pos()) - bodyOf(t) > SPEAR.range + 3) return { ok: false, reason: 'xa' }; return { ok: true, ten: t.ten }; }
+  function skillReady() {
+    const b = yqBoss(); if (b) return gap(b, pos()) - yqBody(b) > SPEAR.range + 3 ? { ok: false, reason: 'xa' } : { ok: true, ten: YQ[b.type].ten };
+    const t = target(); if (!t) return { ok: false, reason: 'khong-quai' }; if (gap(t, pos()) - bodyOf(t) > SPEAR.range + 3) return { ok: false, reason: 'xa' }; return { ok: true, ten: t.ten }; }
+  function skillBoss(b, heSo) {
+    const dmg = Math.max(1, Math.round(skillDamage(spearDamage(str()), heSo) * buffMul()));
+    LGT.yq.ramHit(dmg); return { ok: true, dmg, ten: YQ[b.type].ten, n: 1, total: dmg };
+  }
   const skillDmgOn = (m, heSo) => Math.max(1, Math.round(skillDamage(spearDamage(str()), heSo) * kHeOf(LGT.he, m.he) * buffMul()));
   /** Đánh TẤT CẢ quái trong `list` (đã chọn theo vùng chiêu): mỗi quái tính sát thương theo Hệ của nó. Trả { ok, dmg (quái đầu), ten, n (số quái trúng), total }. */
   function hitList(list, heSo, id) {
@@ -258,12 +277,15 @@ export function initFarm(hud, { toast = () => {} } = {}) {
     return out;
   }
   function skillHit(heSo, id) {   // Phiên 213: `id` = chiêu đang tung → trúng cả các quái khác nằm trong vùng của chiêu (tròn/đường/nón); thiếu id → chỉ quái đang nhắm như trước
+    const b = yqBoss(); if (b) return skillReady().ok ? skillBoss(b, heSo) : { ok: false, reason: 'xa' };
     const t = target(); if (!t) return { ok: false, reason: 'khong-quai' };
     return hitList(pickAllAround(pos(), t, allMons(), id ? hinhOf(id) : null, bodyOf), heSo, id);
   }
   // Phiên 198: chiêu ĐỊNH HƯỚNG tung bằng lướt tay. Phiên 213: trúng TẤT CẢ quái nằm trong vùng báo (trước đây chỉ con gần nhất); không có quái trong hướng đó → { ok:false } (chiêu vẫn tung, không sát thương).
   function skillHitDir(heSo, ry, hinh, id) {
-    const p = pos(); if (!p || !here() || bossOn()) return { ok: false, reason: 'khong-quai' };
+    const p = pos(), b = yqBoss();
+    if (b && p && here()) return pickAllInDir(p, ry, [b], hinh, () => yqBody(b)).length ? skillBoss(b, heSo) : { ok: false, reason: 'khong-quai' };
+    if (!p || !here() || bossOn()) return { ok: false, reason: 'khong-quai' };
     return hitList(pickAllInDir(p, ry, allMons(), hinh, bodyOf), heSo, id);
   }
 

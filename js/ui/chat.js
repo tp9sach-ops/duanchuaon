@@ -38,7 +38,7 @@ export function initChat(hud, { toast }) {
     const room = window.LGT && window.LGT.room;
     if (!room) { toast('Chưa kết nối được phòng trò chuyện.', 3000); return; }
     const sent = room.say(v);
-    if (!sent) toast('Lời nhắn chưa gửi được: đừng kèm đường link hay số điện thoại nhé.', 4200); else input.value = '';
+    if (!sent) toast('Lời nhắn chưa gửi được: đừng kèm đường link hay số điện thoại nhé.', 4200); else { input.value = ''; if (window.LGT.virtual) window.LGT.virtual.hear(v); }
   });
   return { open, close, toggle: () => (box.hidden ? open() : close()), get isOpen() { return !box.hidden; } };
 }

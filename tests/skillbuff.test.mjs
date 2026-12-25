@@ -45,6 +45,6 @@ test('nối dây: thanh chiêu tung chiêu hỗ trợ thật, farm.js nhân hi�
   const hs = src('js/ui/heSkill.js'), farm = src('js/ui/farm.js'), css = src('css/dock.css');
   assert.match(hs, /from '\.\.\/world\/skillBuff\.js'/); assert.match(hs, /castSupport\(slot, sk\)/); assert.match(hs, /LGT\.buffMul = /); assert.doesNotMatch(hs, /hiệu ứng sẽ mở ở bước sau/, 'không còn chặn chiêu hỗ trợ');
   assert.match(hs, /pointer-events:auto/, 'nút chiêu vẫn bấm được (Phiên 182)');
-  assert.equal((farm.match(/\* buffMul\(\)/g) || []).length, 3, 'đánh thường + thương + chiêu đều nhân hiệu lực');
+  assert.equal((farm.match(/\* buffMul\(\)/g) || []).length, 4, 'đánh thường + thương + chiêu + chiêu vào boss đều nhân hiệu lực');
   assert.match(css, /var\(--hs-h,0px\)/);
 });

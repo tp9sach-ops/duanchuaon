@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeName, pickLook, parseSlash, isSlash, createWanderer, createVirtual, VP_CFG, CHAT_LINES } from '../js/world/virtualPlayers.js';
+import { makeName, pickLook, parseSlash, isSlash, createWanderer, createVirtual, VP_CFG, CHAT_LINES, intentOf, replyTo, addressed, stepTo, taskLine, spar, statsFrom } from '../js/world/virtualPlayers.js';
 import { cleanName, AVATAR_COLORS } from '../js/world/avatarLogic.js';
 import { chatOk } from '../js/engines/room.js';
 
@@ -61,4 +61,25 @@ test('đi lại: dt lớn (tab ẩn lâu) không làm nhảy xa; lời nói th�
   assert.ok(Math.hypot(b.x - a.x, b.z - a.z) < 0.5);
   let says = 0; for (let i = 0; i < 60 * 600; i++) { const r = w.step(1 / 60); if (r.say) { says++; assert.equal(chatOk(r.say), r.say); } }
   assert.ok(says >= 3 && says <= 20, 'số câu trong 10 phút: ' + says);
+});
+test('Phiên 239: "ở đâu" không bị hiểu là thách đấu; "đấu" thì có; hỏi thật/ảo luôn trả lời thật', () => {
+  assert.equal(intentOf('bạn đang ở đâu'), 'doing'); assert.equal(intentOf('đấu không'), 'spar'); assert.equal(intentOf('solo đi'), 'spar');
+  assert.equal(intentOf('đi với mình'), 'follow'); assert.equal(intentOf('đừng theo nữa'), 'stop');
+  for (const q of ['bạn là người thật à', 'bạn là bot hả', 'phải máy không']) assert.match(replyTo(q, { lv: 3 }, null), /người chơi ảo/);
+});
+test('Phiên 239: câu đáp và lời tự phát đều gửi được (≤ 80 ký tự)', () => {
+  const rng = seeded(2), p = { lv: 120, kills: 9999 };
+  for (const t of ['chào', 'lv', 'làm sao lên cấp', 'farm quái', 'đi chung', 'đấu', 'bye', 'cảm ơn', 'giỏi quá', 'khỏe không', 'hả?', 'ừ']) for (let i = 0; i < 20; i++) { const r = replyTo(t, p, { kind: 'quest', ten: 'thắp nhang ở chánh điện' }, rng, 'Nguyễn Thị Ngọc'); assert.ok(r && r.length <= 80, r); }
+  for (let i = 0; i < 30; i++) assert.ok(taskLine({ kind: 'farm' }, rng).length <= 80);
+});
+test('Phiên 239: gọi tên phải trọn chữ; stepTo tiến tới đích và không xuyên tường', () => {
+  const list = [{ name: 'Trần An' }, { name: 'Bơ 1998' }];
+  assert.equal(addressed('bạn ơi', list), null); assert.equal(addressed('An ơi', list), list[0]); assert.equal(addressed('chào Bơ', list), list[1]);
+  const S = { x: 0, z: 0, ry: 0 }, wall = (x, z) => z > 2 && z < 3 && Math.abs(x) < 1;
+  for (let i = 0; i < 600; i++) { stepTo(S, 0, 6, 1 / 60, 4, wall); assert.ok(!wall(S.x, S.z)); }
+  assert.ok(S.z > 1.5);
+});
+test('Phiên 239: tỷ thí được ghi lịch sử, bản lưu hỏng vẫn đọc được', () => {
+  const p = { name: 'A', ...statsFrom({ log: [null, { s: 'cũ' }] }) }; assert.equal(p.log.length, 1);
+  spar(p, 1, () => 0); assert.equal(p.wins, 1); assert.match(p.log.at(-1).s, /Tỷ thí/);
 });

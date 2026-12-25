@@ -40,7 +40,7 @@ export function initYeuQuai(hud, { toast = () => {} } = {}) {
   function flashNow() { flash.hidden = false; setTimeout(() => { flash.hidden = true; }, 220); }
   function damageMe(dmg) {
     const r = hurt(me, dmg, level()); me = r.p; if (r.lost) { flashNow(); if (LGT.sfx) LGT.sfx.play('bi-danh'); }
-    if (r.died) { stat.deaths++; save(); if (LGT.world && LGT.world.teleport) LGT.world.teleport(RESPAWN.x, RESPAWN.z); toast('Bạn hết sức và được đưa về cửa chùa hồi sinh. Quay lại tiếp tục bảo vệ dân làng!', 4600); }
+    if (r.died) { stat.deaths++; save(); if (LGT.farm && LGT.farm.status().auto) LGT.farm.toggleAuto(); if (LGT.world && LGT.world.teleport) LGT.world.teleport(RESPAWN.x, RESPAWN.z); toast('Bạn hết sức và được đưa về cửa chùa hồi sinh. Quay lại tiếp tục bảo vệ dân làng!', 4600); }
   }
   function spawn(ev, type, diff) {
     boss = createBoss(type, { x: 0, z: 100, n: 1, diff }); me = newPlayer(level()); coopOn = !force && apiEnabled() && coopKeyOk(spawnedKey); dealt = 0; coopBusy = false; coopLast = 0; allDrops = []; lootBuilt = false; claimQ = []; inflight = []; rewarded = false; drops = []; view.loot = drops; view.type = type; view.boss = boss; if (LGT.sfx) LGT.sfx.play('yq-xuat-hien');

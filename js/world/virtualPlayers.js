@@ -21,6 +21,8 @@ const TEN_NAM = ['Tuấn', 'Hùng', 'Long', 'Nam', 'Phúc', 'Khoa', 'Thịnh', '
 const TEN_CHUNG = ['An', 'Bảo', 'Minh', 'Phong', 'Hân', 'Khánh', 'Duy', 'Anh', 'Thiên', 'Nhân'];
 // Biệt danh kiểu người dùng mạng xã hội hay đặt (có chữ thường, có số năm sinh…); chỉ chiếm phần nhỏ.
 const BIET_DANH = ['Bin', 'Tí', 'Su', 'Mít', 'Cún', 'Bống', 'Na', 'Bơ', 'Sóc', 'Heo', 'Cà Phê', 'Bánh Bao', 'Hạt Dẻ', 'Mây', 'Gió'];
+const GHEP_DAU = ['Gió', 'Mây', 'Sói', 'Mèo', 'Trăng', 'Nắng', 'Lá', 'Mưa'];
+const GHEP_CUOI = ['Lạnh', 'Đêm', 'Lười', 'Non', 'Khuya', 'Hạ', 'Con', 'Bay'];
 const TIEN_TO = ['Chú', 'Anh', 'Chị', 'Cô', 'Bác', 'Em'];
 
 const pick = (rng, a) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))];
@@ -37,6 +39,7 @@ export function makeName(rng = Math.random, used = new Set()) {
     else if (k < 0.8) n = `${pick(rng, nu ? DEM_NU : DEM_NAM)} ${pick(rng, nu ? TEN_NU : TEN_NAM)}`;                       // đệm + tên (không họ), ví dụ "Minh Anh"
     else if (k < 0.88) n = pick(rng, nu ? TEN_NU : TEN_NAM);                                                                // chỉ tên
     else if (k < 0.93) n = `${pick(rng, TIEN_TO)} ${pick(rng, nu ? TEN_NU : TEN_NAM)}`;                                      // "Chị Lan", "Chú Tuấn"
+    else if (k < 0.95) n = `${pick(rng, GHEP_DAU)} ${pick(rng, GHEP_CUOI)}`;                                               // nick kiểu game: "Gió Lạnh", "Sói Đêm"
     else if (k < 0.97) n = `${pick(rng, BIET_DANH)}${rng() < 0.5 ? ' ' + (1985 + Math.floor(rng() * 20)) : ''}`;            // biệt danh (có thể kèm năm sinh)
     else { const t = stripTone(`${pick(rng, nu ? TEN_NU : TEN_NAM)}${pick(rng, TEN_CHUNG)}`).toLowerCase(); n = t + (rng() < 0.6 ? String(10 + Math.floor(rng() * 89)) : ''); }   // kiểu tên đăng nhập không dấu
     n = Array.from(n).slice(0, 20).join('').trim();
@@ -116,10 +119,10 @@ export function createVirtual({ rng = Math.random, blocked = () => false, cfg = 
   return {
     get list() { return list; },
     get count() { return list.length; },
-    add(extraUsed) {
+    add(extraUsed, fixedName) {
       if (list.length >= cfg.max) return null;
       if (extraUsed) for (const n of extraUsed) used.add(String(n).toLowerCase());
-      const name = makeName(rng, used); used.add(name.toLowerCase());
+      const name = fixedName ? String(fixedName).slice(0, 20) : makeName(rng, used); used.add(name.toLowerCase());
       const look = pickLook(rng), a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * cfg.home.r * 0.6;
       let x = cfg.home.x + Math.cos(a) * r, z = cfg.home.z + Math.sin(a) * r;
       for (let i = 0; i < 10 && blocked(x, z); i++) { x = cfg.home.x + (rng() - 0.5) * cfg.home.r; z = cfg.home.z + (rng() - 0.5) * cfg.home.r; }
@@ -129,4 +132,110 @@ export function createVirtual({ rng = Math.random, blocked = () => false, cfg = 
     remove(id) { const i = list.findIndex((p) => p.id === id); if (i < 0) return false; used.delete(list[i].name.toLowerCase()); list.splice(i, 1); return true; },
     clear() { list.length = 0; used.clear(); },
   };
+}
+
+// ───── Phiên 239: người ảo biết làm việc, trò chuyện, tỷ thí và lưu lịch sử (thuần, có test) ─────
+export const VP_LOG_MAX = 100;
+export const xpNeed = (lv) => 40 + lv * 20;
+
+/** Thêm một dòng lịch sử (giữ VP_LOG_MAX dòng mới nhất). */
+export function note(p, text, now = Date.now()) { p.log.push({ t: now, s: String(text) }); if (p.log.length > VP_LOG_MAX) p.log.splice(0, p.log.length - VP_LOG_MAX); }
+function gain(p, xp, now) { p.xp += xp; while (p.xp >= xpNeed(p.lv)) { p.xp -= xpNeed(p.lv); p.lv++; note(p, `Lên cấp ${p.lv}`, now); } }
+
+/** Chỉ số ban đầu / đọc bản lưu (có thể thiếu hoặc hỏng). */
+export function statsFrom(o = {}, rng = Math.random) {
+  const n = (v, d) => (Number.isFinite(+v) && +v >= 0 ? Math.floor(+v) : d);
+  return { lv: Math.max(1, n(o.lv, 1 + Math.floor(rng() * 12))), xp: n(o.xp, 0), kills: n(o.kills, 0), quests: n(o.quests, 0), wins: n(o.wins, 0), losses: n(o.losses, 0),
+    log: Array.isArray(o.log) ? o.log.filter((e) => e && typeof e.s === 'string').slice(-VP_LOG_MAX) : [] };
+}
+
+export const QUESTS = Object.freeze(['tưới cây bồ đề', 'thắp nhang ở chánh điện', 'quét sân chùa', 'ngồi thiền', 'đi câu ở hồ sen']);
+
+/** Chọn việc kế: { kind: 'farm'|'quest'|'dao', secs, ten? }. */
+export function nextTask(rng = Math.random) {
+  const k = rng();
+  if (k < 0.45) return { kind: 'farm', secs: 40 + rng() * 80 };
+  if (k < 0.75) return { kind: 'quest', secs: 20 + rng() * 40, ten: pick(rng, QUESTS) };
+  return { kind: 'dao', secs: 15 + rng() * 45 };
+}
+export function killOne(p, mon, now = Date.now()) { p.kills++; gain(p, 12, now); note(p, `Thu phục ${mon}`, now); }
+export function finishQuest(p, ten, now = Date.now()) { p.quests++; gain(p, 30, now); note(p, `Làm xong nhiệm vụ ${ten}`, now); }
+
+/** Tỷ thí giao lưu: cấp cao thắng nhiều hơn nhưng không chắc thắng. won = người ảo thắng. */
+export function spar(p, lvMe, rng = Math.random, now = Date.now()) {
+  const won = rng() < Math.max(0.15, Math.min(0.85, 0.5 + (p.lv - (lvMe || 1)) * 0.04));
+  if (won) p.wins++; else p.losses++;
+  note(p, `Tỷ thí với bạn: ${won ? 'thắng' : 'thua'}`, now); return won;
+}
+
+/** Ý của một lời nói: 'bot' | 'spar' | 'stop' | 'follow' | 'level' | 'doing' | 'howto' | 'farm' | 'greet' | 'health' | 'praise' | 'thanks' | 'bye' | ''. */
+export function intentOf(text) {
+  const raw = ' ' + String(text).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  const s = ' ' + stripTone(raw).trim() + ' ';
+  const has = (re) => re.test(s), viet = (re) => re.test(raw);
+  if (has(/ (bot|may|ai) (ha|a|khong|ko|k|hong|dung khong) | (la|phai) (bot|may|ai) | nguoi that | nguoi ao /)) return 'bot';
+  // "đấu" (đánh nhau) phải giữ dấu: bỏ dấu thì trùng "đâu" ("bạn ở đâu")
+  if (has(/ (ty thi|solo|pk|giao luu vo) /) || viet(/ (đấu|đánh nhau|đánh với|dau voi|dau khong|dau ko) /)) return 'spar';
+  if (has(/ (dung theo|thoi theo|khoi theo|nghi di|o lai|dung day|dung lai) /)) return 'stop';
+  if (has(/ (theo (minh|tui|toi|t|anh|chi|em)|di (voi|cung|chung)|di theo|lai day|qua day) /)) return 'follow';
+  if (has(/ (cap may|cap bao nhieu|level|lv) /)) return 'level';
+  if (has(/ (lam gi|dang lam|o dau|dang o) /)) return 'doing';
+  if (has(/ (lam sao|cach nao|kiem sao|chi minh|chi voi|huong dan|mua o dau) /)) return 'howto';
+  if (has(/ (farm|quai|san|cay cap) /)) return 'farm';
+  if (has(/ (chao|hello|hi|alo|xin chao) /)) return 'greet';
+  if (has(/ (khoe khong|khoe ko|the nao roi) /)) return 'health';
+  if (has(/ (gioi|hay qua|dinh|manh qua|pro|xin qua) /)) return 'praise';
+  if (has(/ (cam on|thank|thanks|tks) /)) return 'thanks';
+  if (has(/ (bye|tam biet|pp|di ngu) /)) return 'bye';
+  return '';
+}
+
+const busy = (task) => (task && task.kind === 'farm' ? 'Đang farm quái ở bãi rừng nè' : task && task.kind === 'quest' ? `Đang ${task.ten}` : task && task.kind === 'follow' ? 'Đang đi theo bạn nè' : 'Đi dạo chút thôi');
+
+/** Câu trả lời theo ý của lời nói (≤ 80 ký tự). Hỏi có phải người thật không thì LUÔN trả lời thật. `who` = tên người hỏi. */
+export function replyTo(text, p, task, rng = Math.random, who = '') {
+  const ban = who && who.length <= 14 && !/^khách/i.test(who) ? who : 'bạn';
+  switch (intentOf(text)) {
+    case 'bot': return 'Mình là người chơi ảo (máy) á, không phải người thật đâu 😄';
+    case 'spar': return pick(rng, ['Ok, đấu nè. Đứng yên đó nha', `Chơi luôn ${ban}, nhẹ tay thôi nha`, 'Giao lưu thì mình chiều 😆']);
+    case 'follow': return pick(rng, ['Ok đi thôi, mình theo sau', `Đợi mình với ${ban}`, 'Đi liền nè']);
+    case 'stop': return pick(rng, ['Ừa vậy mình đi làm việc tiếp nha', 'Ok, mình đứng đây thôi']);
+    case 'level': return pick(rng, [`Mình cấp ${p.lv} rồi nè`, `Cấp ${p.lv}, đang cày tiếp`]);
+    case 'doing': return busy(task);
+    case 'howto': return pick(rng, ['Đánh quái bãi rừng với làm nhiệm vụ là lên cấp nhanh đó', 'Bấm ⋯ rồi xem hướng dẫn thử, mình cũng mò từ đó', 'Cấp 10 là gia nhập phái, có chiêu đánh đã lắm']);
+    case 'farm': return pick(rng, ['Bãi rừng thông đông quái lắm', 'Rủ mình "đi chung" là mình theo liền', `Mình hạ được ${p.kills} con rồi đó`]);
+    case 'greet': return pick(rng, [`Chào ${ban} nha`, `Hi ${ban} 👋`, `A Di Đà Phật, chào ${ban}`, 'Alo có mình đây']);
+    case 'health': return pick(rng, ['Mình ổn nè, còn bạn?', 'Khỏe re, đang cày hăng']);
+    case 'praise': return pick(rng, ['Hihi quá khen', 'Có gì đâu, cày nhiều thôi à']);
+    case 'thanks': return pick(rng, ['Không có chi nè', `Hihi ok ${ban}`]);
+    case 'bye': return pick(rng, [`Bye ${ban} nha`, 'Hẹn gặp lại nha']);
+    default: return /\?\s*$/.test(String(text)) ? pick(rng, ['Cái này mình cũng chưa rõ á', 'Mình không chắc nữa, hỏi thử người khác nha']) : pick(rng, ['Ừa đúng á', 'Haha', 'Thiệt hả', 'Ok nha', 'Nghe vui đó']);
+  }
+}
+
+/** Lời nói tự phát theo việc đang làm. */
+export function taskLine(task, rng = Math.random) {
+  const k = task && task.kind;
+  if (k === 'farm') return pick(rng, ['Con quái này trâu ghê', 'Cày thêm chút nữa lên cấp', 'Ai farm chung không?', 'Bãi này đông quái thiệt']);
+  if (k === 'quest') return pick(rng, [`Đang ${task.ten} nè`, 'Làm xong cái này là được thưởng', 'Nhiệm vụ này cũng nhẹ']);
+  return pickLine(rng);
+}
+
+/** Gọi đích danh: trả người có tên (hoặc chữ cuối của tên) xuất hiện TRỌN CHỮ trong lời nói, không thì null. */
+export function addressed(text, list) {
+  const norm = (v) => ' ' + String(v).normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() + ' ';
+  const s = norm(text), last = (n) => n.split(/\s+/).filter((w) => !/^\d+$/.test(w)).pop() || n;
+  return list.find((p) => s.includes(norm(p.name))) || list.find((p) => s.includes(norm(last(p.name)))) || null;
+}
+
+/** Đi một bước thẳng tới (tx, tz), né vật cản bằng cách lệch hướng. Sửa S = {x, z, ry}; trả { state, speed }. */
+export function stepTo(S, tx, tz, dt, speed, blocked = () => false, stopAt = 0.3) {
+  const d = Math.hypot(tx - S.x, tz - S.z);
+  if (d <= stopAt) return { state: 'idle', speed: 0 };
+  const step = Math.min(d - stopAt, speed * Math.max(0, Math.min(0.1, dt))), a = Math.atan2(tx - S.x, tz - S.z);
+  for (const off of [0, 0.7, -0.7, 1.5, -1.5]) {
+    const nx = S.x + Math.sin(a + off) * step, nz = S.z + Math.cos(a + off) * step;
+    if (!blocked(nx, nz)) { S.x = nx; S.z = nz; S.ry = a + off; return { state: 'walk', speed: step / (dt || 1) }; }
+  }
+  return { state: 'idle', speed: 0 };
 }

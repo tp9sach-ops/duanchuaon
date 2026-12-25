@@ -86,8 +86,8 @@ test('Tự động hàng yêu: bật thì tự đánh quái trong 15 m và thu p
   LGT.panelOpen = true; step(0.3); assert.equal(api.status().auto, false, 'mở bảng thì dừng'); LGT.panelOpen = false;
   const saved = JSON.parse(store.get('lgt.farmauto')); assert.ok(saved.secs >= 25 && saved.secs <= 40, `giây đã dùng ${saved.secs}`); assert.ok(left <= 59);
 });
-test('Tự động hàng yêu: không bật khi có yêu quái hằng tháng; hết giờ hôm nay thì không bật được', () => {
-  LGT.yq = { active: true }; api.toggleAuto(); assert.equal(api.status().auto, false); LGT.yq = undefined;
+test('Tự động hàng yêu: vẫn bật được khi có boss theo giờ (Phiên 239); hết giờ hôm nay thì không bật được', () => {
+  LGT.yq = { active: true }; api.toggleAuto(); assert.equal(api.status().auto, true); api.toggleAuto(); LGT.yq = undefined;
   
 });
 
@@ -138,4 +138,14 @@ test('Phiên 159e: tia trượt thân nhưng điểm bấm trên đất sát qu�
   assert.equal(api.pickAt(miss, d, false, { x: m.x + 1, z: m.z }).ok, true, 'điểm đất sát quái: trúng');
   api.unlock(); assert.equal(api.pickAt(miss, d, false, { x: m.x + 30, z: m.z + 30 }).ok, false);
   LGT.world.pos = keepPos; LGT.night = keepNight; step(0.5);
+});
+
+test('Phiên 239: Tự động đánh boss theo giờ — tự ra đòn vào boss và tự tung chiêu', () => {
+  const keepPos = LGT.world.pos, keepY = LGT.yq; LGT.world.pos = { x: 0, z: 98 };
+  const hits = []; let casts = 0;
+  LGT.yq = { active: true, boss: { type: 'da', x: 0, z: 100 }, status: () => ({ stoneCd: 0, spearCd: 0 }), stone: () => hits.push('stone'), spear: () => hits.push('spear'), ramHit: () => true };
+  LGT.heSkill = { autoCast: () => { casts++; return true; } };
+  if (!api.status().auto) api.toggleAuto(); step(1);
+  assert.ok(hits.length > 0, 'phải ra đòn vào boss'); assert.ok(casts > 0, 'phải tự tung chiêu');
+  api.toggleAuto(); LGT.yq = keepY; delete LGT.heSkill; LGT.world.pos = keepPos; step(0.5);
 });

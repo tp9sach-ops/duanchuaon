@@ -155,7 +155,7 @@ export function initHeSkill(hud, { toast = () => {} } = {}) {
     }).catch((e) => { cfx = null; console.warn('[Diệu Giang Tự] Hiệu ứng chiêu 3D lỗi:', e && e.message); });
   }
   // Quái đang bị nhắm = quái js/ui/farm.js đặt vào LGT.farmView.target (uid). Đọc TRƯỚC khi gây sát thương vì đòn kết liễu sẽ gỡ quái khỏi danh sách.
-  const targetNow = () => { try { const v = LGT.farmView, m = v && v.target && v.mons && v.mons.find((x) => x.uid === v.target); return m && Number.isFinite(+m.x) && Number.isFinite(+m.z) ? { x: +m.x, z: +m.z } : null; } catch (_) { return null; } };
+  const targetNow = () => { try { const b = LGT.yq && LGT.yq.active && LGT.yq.boss; if (b) return { x: +b.x, z: +b.z }; const v = LGT.farmView, m = v && v.target && v.mons && v.mons.find((x) => x.uid === v.target); return m && Number.isFinite(+m.x) && Number.isFinite(+m.z) ? { x: +m.x, z: +m.z } : null; } catch (_) { return null; } };
   function fxCast(sk, tg) {
     try {
       const W = LGT.world, p = W && W.pos; if (!cfx || !p) return;
@@ -239,6 +239,18 @@ export function initHeSkill(hud, { toast = () => {} } = {}) {
     return h.ok;
   }
 
+  /** Phiên 239: Tự động hàng yêu gọi — tung MỘT chiêu đang sẵn sàng (ưu tiên chiêu mạnh), không báo lỗi khi chưa dùng được. */
+  function autoCast() {
+    sync(); if (!rt || inLuyen() || inArena()) return false;
+    pool.setMax(maxMana(eff()));
+    for (const s of ['tuyet', 4, 3, 2, 1]) {
+      const sk = skillFor(he, s, pm); if (!sk || eff() < SKILL_CAP[s]) continue;
+      if (rt.cooldownLeft(sk.id, nowSec()) > 0 || buffs.left(sk.id, nowSec()) > 0 || (s === 'tuyet' && rt.tamAn < 5) || !pool.can(costOf(s))) continue;
+      if (sk.heSo > 0 && !(LGT.farm && LGT.farm.skillReady().ok)) continue;
+      cast(s); return true;
+    }
+    return false;
+  }
   function paint() {
     sync(); fxReady(); aimReady();
     const showBar = (!!rt || inLuyen()) && !!LGT.world && !LGT.inHouse && !LGT.panelOpen && (LGT.world.mode === 'free'); bar.hidden = !showBar; if (!showBar) { const dk = document.getElementById('dock'); if (dk && dk._hsh) { dk._hsh = 0; dk.style.setProperty('--hs-h', '0px'); } return; }   // Phiên 191: hiện cả ở khu luyện tập (trước đây có thêm điều kiện !inLuyen())
@@ -273,6 +285,6 @@ export function initHeSkill(hud, { toast = () => {} } = {}) {
   });
   addEventListener('lgt:he', () => { rt = null; sync(); paint(); });
   setInterval(paint, 150); sync();
-  LGT.heSkill = { cast, get he() { return he; }, get ready() { return !!rt; } };
+  LGT.heSkill = { cast, autoCast, get he() { return he; }, get ready() { return !!rt; } };
   return LGT.heSkill;
 }
