@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { makeName, pickLook, parseSlash, isSlash, createWanderer, createVirtual, VP_CFG, CHAT_LINES, intentOf, replyTo, addressed, stepTo, taskLine, spar, statsFrom } from '../js/world/virtualPlayers.js';
+import { makeName, pickLook, parseSlash, isSlash, createWanderer, createVirtual, VP_CFG, CHAT_LINES, intentOf, replyTo, addressed, stepTo, taskLine, spar, statsFrom, defaultRoster, tenGoi } from '../js/world/virtualPlayers.js';
 import { cleanName, AVATAR_COLORS } from '../js/world/avatarLogic.js';
 import { chatOk } from '../js/engines/room.js';
 
@@ -82,4 +82,15 @@ test('Phiên 239: gọi tên phải trọn chữ; stepTo tiến tới đích và
 test('Phiên 239: tỷ thí được ghi lịch sử, bản lưu hỏng vẫn đọc được', () => {
   const p = { name: 'A', ...statsFrom({ log: [null, { s: 'cũ' }] }) }; assert.equal(p.log.length, 1);
   spar(p, 1, () => 0); assert.equal(p.wins, 1); assert.match(p.log.at(-1).s, /Tỷ thí/);
+});
+test('Phiên 240: danh sách mặc định ổn định, mỗi người một tên gọi, không ai tên Khách', () => {
+  const a = defaultRoster(12), b = defaultRoster(12);
+  assert.deepEqual(a.map((p) => p.name), b.map((p) => p.name));
+  assert.equal(new Set(a.map((p) => tenGoi(p.name))).size, 12);
+  for (const p of a) { assert.ok(!/^khách/i.test(p.name)); assert.equal(cleanName(p.name), p.name); assert.ok(p.lv >= 2); }
+});
+test('Phiên 240: hỏi tên, hỏi chuyện ngoài đời, chúc Noel', () => {
+  assert.match(replyTo('bạn tên gì', { name: 'Minh Anh', lv: 3 }, null), /Minh Anh/);
+  assert.match(replyTo('bạn bao nhiêu tuổi', { lv: 3 }, null), /ảo|máy/);
+  assert.match(replyTo('giáng sinh vui vẻ', { lv: 3 }, null, () => 0), /🎄/);
 });

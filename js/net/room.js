@@ -50,6 +50,7 @@ export function initRoom() {
 
   const setOnline = (n) => {
     const el = document.getElementById('online-tx'); if (!el) return;
+    if (n != null && LGT.virtual && LGT.virtual.count) { LGT.virtual.paint(); return; }   // Phiên 240: gộp người ảo
     el.textContent = n == null ? 'Chùa đang đông, chưa vào được' : (roomName ? roomName + ' · ' : '') + n + ' đang online';
   };
   client = createRoomClient({

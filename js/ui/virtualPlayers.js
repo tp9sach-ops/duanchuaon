@@ -3,7 +3,7 @@
 // Tin bắt đầu bằng "/" KHÔNG BAO GIỜ gửi lên mạng: khung chat (js/ui/chat.js) gọi LGT.virtual.command() và chỉ hiện kết quả cho người gõ.
 // Bước 1: người ảo CHỈ hiện ở máy người gõ lệnh; đồng bộ cho mọi người online thấy là bước 2 (xem docs/PHIEN235_NGUOICHOIAO.md).
 import { createAvatar } from '../world/avatar.js';
-import { createVirtual, createWanderer, parseSlash, VP_CFG, statsFrom, nextTask, killOne, finishQuest, spar, replyTo, note, intentOf, taskLine, addressed, stepTo } from '../world/virtualPlayers.js';
+import { createVirtual, createWanderer, parseSlash, VP_CFG, statsFrom, nextTask, killOne, finishQuest, spar, replyTo, note, intentOf, busy, taskLine, addressed, stepTo, defaultRoster, tenGoi } from '../world/virtualPlayers.js';
 import { FARM_ZONES, MONSTERS } from '../data/monsters.js';
 import { solidAt, groundY, POND, HUB } from '../world/layout.js';
 
@@ -75,7 +75,10 @@ export function initVirtual() {
     return r;
   }
   // Nói tự phát; thỉnh thoảng một người ảo khác đáp lại cho giống đang trò chuyện.
+  let lastTalk = 0;
   function chatter(p, line) {
+    if (Date.now() - lastTalk < 20000) return;   // đông người ảo: cả nhóm tối đa 1 câu tự phát / 20 giây
+    lastTalk = Date.now();
     say(p, line);
     const others = vp.list.filter((x) => x !== p);
     if (!others.length || Math.random() > 0.35) return;
@@ -97,13 +100,29 @@ export function initVirtual() {
     const p = vp.add(used(), saved && saved.name); if (!p) return null;
     if (saved && saved.name) Object.assign(p, { color: saved.color, hair: saved.hair });
     Object.assign(p, statsFrom(saved || {})); if (!saved) note(p, 'Vào game');
-    begin(p);
+    begin(p); setTimeout(paint, 0);
     const av = createAvatar({ name: p.name, color: p.color, hair: p.hair, mine: false });
     av.group.position.set(p.brain.state.x, groundY(p.brain.state.x, p.brain.state.z), p.brain.state.z); av.setFacing(p.brain.state.ry, true); scene.add(av.group); views.set(p.id, av);
     return p;
   }
-  function clear() { for (const av of views.values()) { scene.remove(av.group); av.dispose(); } views.clear(); vp.clear(); }
-  try { const old = JSON.parse(localStorage.getItem(SKEY) || '[]'); if (Array.isArray(old)) old.slice(0, VP_CFG.max).forEach((o) => spawn(o)); } catch (_) { /* bản lưu hỏng */ }
+  function clear() { for (const av of views.values()) { scene.remove(av.group); av.dispose(); } views.clear(); vp.clear(); paint(); }
+  /** Số đang online trên đầu màn hình: người thật + người ảo (ghi rõ số ảo). */
+  function paint() {
+    const el = document.getElementById('online-tx'); if (!el) return;
+    const real = (LGT.room && LGT.room.count) || 1;
+    el.textContent = `${real + vp.count} đang online${vp.count ? ` · ${vp.count} ảo` : ''}`;
+  }
+  // Phiên 240: người ảo tự vào game. Đã "xoa" (lưu "[]") thì tôn trọng, không tự thêm lại.
+  let old = null; try { old = JSON.parse(localStorage.getItem(SKEY)); } catch (_) { /* bản lưu hỏng */ }
+  if (!Array.isArray(old) || old.length) {
+    const phone = !!(document.documentElement && document.documentElement.classList && document.documentElement.classList.contains('phone'));
+    const want = phone ? VP_CFG.autoPhone : VP_CFG.auto, seen = new Set(used());
+    const keep = (old || []).filter((o) => { const n = o && String(o.name || '').toLowerCase(); if (!n || /^khách/.test(n) || seen.has(n)) return false; seen.add(n); return true; }).slice(0, VP_CFG.max);
+    const goi = new Set([...seen].map(tenGoi));
+    const more = defaultRoster(VP_CFG.max, seen).filter((o) => !goi.has(tenGoi(o.name))).slice(0, Math.max(0, want - keep.length));
+    [...keep, ...more].forEach((o) => { const p = spawn(o); if (p && !p.log.length) note(p, 'Vào game'); });
+    save(); paint();
+  }
 
   let last = performance.now();
   (function loop(t) {
@@ -152,13 +171,15 @@ export function initVirtual() {
     const who = [addressed(text, vp.list) || sorted[0]];
     if (kind === 'greet' && sorted.length > 1 && Math.random() < 0.6) who.push(sorted.find((x) => x !== who[0]));
     who.forEach((p, i) => {
-      const out = replyTo(text, p, p.task, Math.random, myName());
+      let out = replyTo(text, p, p.task, Math.random, myName());
+      for (let k = 0; k < 4 && out === p.lastReply; k++) out = replyTo(text, p, p.task, Math.random, myName());
+      p.lastReply = out;
       setTimeout(() => {
         if (!vp.list.includes(p)) return;
         say(p, out); note(p, `Trò chuyện: "${String(text).slice(0, 40)}" → "${out}"`); save(); order(p, kind);
       }, 900 + out.length * 60 + Math.random() * 1500 + i * 1800);   // trễ theo độ dài câu như đang gõ
     });
   }
-  LGT.virtual = { command, hear, spawn, clear, get count() { return vp.count; }, players: () => vp.list.map((p) => ({ id: p.id, name: p.name })) };
+  LGT.virtual = { command, hear, spawn, clear, get count() { return vp.count; }, paint, players: () => vp.list.map((p) => ({ id: p.id, name: p.name, n: p.name, lv: p.lv, x: p.brain.state.x, z: p.brain.state.z, doing: busy(p.task) })) };
   return LGT.virtual;
 }

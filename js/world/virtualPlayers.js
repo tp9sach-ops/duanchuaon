@@ -5,7 +5,8 @@
 import { AVATAR_COLORS } from './avatarLogic.js';
 
 export const VP_CFG = {
-  max: 12,                 // TẠM: tối đa 12 người ảo cùng lúc (giữ máy yếu không giật; phòng mạng tối đa 30 người)
+  max: 12, auto: 8, autoPhone: 5,   // Phiên 240: tự vào game sẵn
+                  // TẠM: tối đa 12 người ảo cùng lúc (giữ máy yếu không giật; phòng mạng tối đa 30 người)
   home: { x: 0, z: 50, r: 11 },   // vùng dạo ở sân trước tam quan, cách tường cổng (z = 34) vài mét (tạm; bước sau cho đi khắp nơi theo việc đang làm)
   speed: [1.5, 2.5],       // m/s khi đi bộ
   idleMs: [2500, 9000],    // đứng nghỉ giữa hai lần đi
@@ -29,6 +30,17 @@ const pick = (rng, a) => a[Math.min(a.length - 1, Math.floor(rng() * a.length))]
 const between = (rng, [lo, hi]) => lo + (hi - lo) * rng();
 const stripTone = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
 
+/** Tên gọi = chữ cuối không phải số ("Trần An" → "an"): hai người trùng tên gọi thì chat "An ơi" không biết ai. */
+export const tenGoi = (n) => { const w = String(n).toLowerCase().split(/\s+/).filter(Boolean); return w.filter((x) => !/^\d+$/.test(x)).pop() || w[0] || ''; };
+const goiTrung = (n, used) => { const g = tenGoi(n); for (const u of used) if (tenGoi(u) === g) return true; return false; };
+
+/** Danh sách mặc định, GIỐNG NHAU ở mọi máy (hạt giống cố định): [{ name, color, hair, lv }]. */
+export function defaultRoster(count, used = new Set(), seed = 239) {
+  let s = seed; const rng = () => (s = (s * 16807) % 2147483647) / 2147483647, taken = new Set([...used].map((n) => String(n).toLowerCase())), out = [];
+  for (let i = 0; i < count; i++) { const name = makeName(rng, taken); taken.add(name.toLowerCase()); out.push({ name, ...pickLook(rng), lv: 2 + Math.floor(rng() * 16) }); }
+  return out;
+}
+
 /** Sinh MỘT cái tên (≤ 20 ký tự, hợp avatarLogic.cleanName). `used` (Set tên đã có, không phân biệt hoa thường) để không trùng. rng() ∈ [0,1). */
 export function makeName(rng = Math.random, used = new Set()) {
   for (let tries = 0; tries < 40; tries++) {
@@ -43,9 +55,9 @@ export function makeName(rng = Math.random, used = new Set()) {
     else if (k < 0.97) n = `${pick(rng, BIET_DANH)}${rng() < 0.5 ? ' ' + (1985 + Math.floor(rng() * 20)) : ''}`;            // biệt danh (có thể kèm năm sinh)
     else { const t = stripTone(`${pick(rng, nu ? TEN_NU : TEN_NAM)}${pick(rng, TEN_CHUNG)}`).toLowerCase(); n = t + (rng() < 0.6 ? String(10 + Math.floor(rng() * 89)) : ''); }   // kiểu tên đăng nhập không dấu
     n = Array.from(n).slice(0, 20).join('').trim();
-    if (n && !used.has(n.toLowerCase())) return n;
+    if (n && !/^khách/i.test(n) && !used.has(n.toLowerCase()) && (tries > 30 || !goiTrung(n, used))) return n;
   }
-  return `Khách ${100 + Math.floor(rng() * 900)}`;     // hết cách (cực hiếm): vẫn không trùng vì kèm số
+  return `${pick(rng, GHEP_DAU)} ${pick(rng, GHEP_CUOI)} ${100 + Math.floor(rng() * 900)}`;     // hết cách (cực hiếm): vẫn không trùng vì kèm số
 }
 
 /** Chọn áo + kiểu đầu ngẫu nhiên (chỉ áo trong bảng chọn của người chơi). Tóc búi thường hơn với tên nữ-ish không cần biết: chia đều 50/50. */
@@ -178,6 +190,9 @@ export function intentOf(text) {
   if (has(/ (ty thi|solo|pk|giao luu vo) /) || viet(/ (đấu|đánh nhau|đánh với|dau voi|dau khong|dau ko) /)) return 'spar';
   if (has(/ (dung theo|thoi theo|khoi theo|nghi di|o lai|dung day|dung lai) /)) return 'stop';
   if (has(/ (theo (minh|tui|toi|t|anh|chi|em)|di (voi|cung|chung)|di theo|lai day|qua day) /)) return 'follow';
+  if (has(/ (ten gi|ten la gi|ban la ai) /)) return 'name';
+  if (has(/ (que o dau|o que|nha o dau|bao nhieu tuoi|may tuoi|sinh nam|facebook|zalo|so dien thoai) /)) return 'private';
+  if (has(/ (noel|giang sinh|merry) /)) return 'noel';
   if (has(/ (cap may|cap bao nhieu|level|lv) /)) return 'level';
   if (has(/ (lam gi|dang lam|o dau|dang o) /)) return 'doing';
   if (has(/ (lam sao|cach nao|kiem sao|chi minh|chi voi|huong dan|mua o dau) /)) return 'howto';
@@ -190,13 +205,16 @@ export function intentOf(text) {
   return '';
 }
 
-const busy = (task) => (task && task.kind === 'farm' ? 'Đang farm quái ở bãi rừng nè' : task && task.kind === 'quest' ? `Đang ${task.ten}` : task && task.kind === 'follow' ? 'Đang đi theo bạn nè' : 'Đi dạo chút thôi');
+export const busy = (task) => (task && task.kind === 'farm' ? 'Đang farm quái ở bãi rừng nè' : task && task.kind === 'quest' ? `Đang ${task.ten}` : task && task.kind === 'follow' ? 'Đang đi theo bạn nè' : 'Đi dạo chút thôi');
 
 /** Câu trả lời theo ý của lời nói (≤ 80 ký tự). Hỏi có phải người thật không thì LUÔN trả lời thật. `who` = tên người hỏi. */
 export function replyTo(text, p, task, rng = Math.random, who = '') {
   const ban = who && who.length <= 14 && !/^khách/i.test(who) ? who : 'bạn';
   switch (intentOf(text)) {
     case 'bot': return 'Mình là người chơi ảo (máy) á, không phải người thật đâu 😄';
+    case 'name': return `Mình là ${String(p.name || 'người chơi').slice(0, 20)} nè`;
+    case 'private': return pick(rng, ['Mình là người chơi ảo nên không có chuyện ngoài đời đâu á', 'Mình là máy, chỉ có chuyện trong game thôi 😄']);
+    case 'noel': return pick(rng, ['Giáng sinh vui vẻ nha 🎄', `Merry Christmas ${ban} 🎄`, 'Cây thông ngoài sân đẹp ghê ha']);
     case 'spar': return pick(rng, ['Ok, đấu nè. Đứng yên đó nha', `Chơi luôn ${ban}, nhẹ tay thôi nha`, 'Giao lưu thì mình chiều 😆']);
     case 'follow': return pick(rng, ['Ok đi thôi, mình theo sau', `Đợi mình với ${ban}`, 'Đi liền nè']);
     case 'stop': return pick(rng, ['Ừa vậy mình đi làm việc tiếp nha', 'Ok, mình đứng đây thôi']);

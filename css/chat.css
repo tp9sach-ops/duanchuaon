@@ -7,6 +7,8 @@
 .ch-log{list-style:none;margin:0 0 8px;padding:0;max-height:180px;overflow-y:auto;display:flex;flex-direction:column;gap:5px;font:400 13px/1.4 var(--sans,inherit)}
 .ch-log:empty::before{content:"Chưa có lời nhắn nào. Hãy chào mọi người nhé.";color:#9aa0b0;font-style:italic}
 .ch-log li span{white-space:pre-line}
+.ch-on{margin-left:auto;margin-right:6px;font-size:12px;padding:3px 9px;border-radius:100px;border:1px solid rgba(241,219,160,.4);background:transparent;color:#f1dba0;cursor:pointer}
+.ch-who{max-height:180px;overflow-y:auto;padding:6px 12px;font-size:12px;border-bottom:1px solid rgba(241,219,160,.2)}.ch-who p{margin:0 0 4px;opacity:.75}.ch-who div{display:flex;justify-content:space-between;gap:8px;padding:2px 0}.ch-who small{opacity:.7;text-align:right}
 .ch-log li b{color:#f1dba0;font-weight:600;margin-right:6px}.ch-log li.me b{color:#8fd6bf}
 .ch-form{display:flex;gap:6px}
 .ch-in{flex:1;min-width:0;padding:9px 11px;border-radius:10px;border:1px solid rgba(217,178,95,.45);background:rgba(255,255,255,.07);color:#fff;font:400 14px var(--sans,inherit)}

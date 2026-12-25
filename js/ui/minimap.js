@@ -92,7 +92,7 @@ export function initMinimap(hud, { toast = () => {}, onList = null, onHelp = nul
     const now = Date.now(); if (!force && now - mkAt < 900) return; mkAt = now;
     const guideT = LGT.guide && LGT.guide.target;
     const target = guideT ? { x: guideT.x, z: guideT.z, label: guideT.label } : goal;
-    let players = []; try { players = LGT.room && LGT.room.players ? LGT.room.players() : []; } catch (_) { players = []; }   // người đang online (Phiên 95)
+    let players = []; try { players = LGT.room && LGT.room.players ? LGT.room.players() : []; if (LGT.virtual) players = players.concat(LGT.virtual.players()); } catch (_) { players = []; }   // người đang online (Phiên 95)
     markers = buildMarkers({ land: LGT.land && LGT.land.state, loc: LGT.loc, target, players });
     const nOn = markers.filter((m) => m.kind === 'player').length; if (nOn !== online) { online = nOn; note.textContent = `${NOTE_BASE} Đang online: ${online + 1} người (kể cả bạn), ${online} người khác hiện trên bản đồ.`; }
     if (sel) sel = markers.find((m) => m.id === sel.id) || null;

@@ -5,7 +5,8 @@ const MAX_LINES = 40;
 export function initChat(hud, { toast }) {
   const box = document.createElement('section');
   box.className = 'ch-box'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Trò chuyện');
-  box.innerHTML = `<header><h3>Trò chuyện trong chùa</h3><button type="button" class="ch-x" aria-label="Đóng">×</button></header>
+  box.innerHTML = `<header><h3>Trò chuyện trong chùa</h3><button type="button" class="ch-on" aria-expanded="false">👥 Online</button><button type="button" class="ch-x" aria-label="Đóng">×</button></header>
+    <div class="ch-who" hidden></div>
     <ol class="ch-log" aria-live="polite"></ol>
     <form class="ch-form" autocomplete="off"><input class="ch-in" type="text" maxlength="80" placeholder="Viết lời chào…" enterkeyhint="send" aria-label="Lời nhắn"><button type="submit" class="ch-send">Gửi</button></form>
     <p class="ch-note">Lời nhắn hiện trên đầu bạn vài giây; tin bắt đầu bằng "/" là lệnh và chỉ mình bạn thấy. Hãy nói lời hiền hòa; không đăng đường link hay số điện thoại.</p>`;
@@ -20,6 +21,19 @@ export function initChat(hud, { toast }) {
     log.scrollTop = log.scrollHeight;
   }
   document.addEventListener('lgt:chat', (e) => { const d = e.detail || {}; add(String(d.name || 'Khách').slice(0, 20), String(d.text || '').slice(0, 80), !!d.mine); });
+
+  // Phiên 240: danh sách đang online (người thật + người ảo, ghi rõ số ảo).
+  const onBtn = box.querySelector('.ch-on'), who = box.querySelector('.ch-who');
+  function paintWho() {
+    const L = window.LGT || {}, room = L.room, bots = L.virtual ? L.virtual.players() : [];
+    const real = room && room.players ? room.players() : [];
+    const rows = [[`${(room && room.name && room.name()) || 'Bạn'} (bạn)`, ''], ...real.map((p) => [p.n || 'Khách', '']), ...bots.map((p) => [p.name, `Cấp ${p.lv} · ${p.doing}`])];
+    who.textContent = '';
+    const head = document.createElement('p'); head.textContent = `Đang online: ${rows.length}${bots.length ? ` (gồm ${bots.length} người chơi ảo do máy điều khiển)` : ''}`; who.appendChild(head);
+    for (const [n, info] of rows) { const d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('small'); b.textContent = n; s.textContent = info; d.append(b, s); who.appendChild(d); }
+  }
+  const showWho = (v) => { who.hidden = !v; onBtn.setAttribute('aria-expanded', String(v)); if (v) paintWho(); };
+  onBtn.addEventListener('click', () => showWho(who.hidden));
 
   const open = () => { box.hidden = false; setTimeout(() => input.focus({ preventScroll: true }), 30); };
   const close = () => { box.hidden = true; input.blur(); };
@@ -36,9 +50,15 @@ export function initChat(hud, { toast }) {
       return;
     }
     const room = window.LGT && window.LGT.room;
-    if (!room) { toast('Chưa kết nối được phòng trò chuyện.', 3000); return; }
+    if (!room) {
+      const vr = window.LGT && window.LGT.virtual;
+      if (vr && vr.count) { input.value = ''; add('Bạn', v, true); vr.hear(v); return; }
+      toast('Chưa kết nối được phòng trò chuyện.', 3000); return;
+    }
     const sent = room.say(v);
     if (!sent) toast('Lời nhắn chưa gửi được: đừng kèm đường link hay số điện thoại nhé.', 4200); else { input.value = ''; if (window.LGT.virtual) window.LGT.virtual.hear(v); }
   });
+  const chip = document.getElementById('online-tx');
+  if (chip && chip.parentElement) { const c = chip.parentElement; c.style.cursor = 'pointer'; c.style.pointerEvents = 'auto'; c.title = 'Xem ai đang online'; c.addEventListener('click', () => { open(); showWho(true); }); }
   return { open, close, toggle: () => (box.hidden ? open() : close()), get isOpen() { return !box.hidden; } };
 }
